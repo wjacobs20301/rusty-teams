@@ -111,7 +111,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .child(super::appearance::choice_group(
             tr("settings.chats.channel_posts"),
             tr("settings.chats.channel_posts_detail"),
-            [true, false].into_iter().map(|threads| {
+            [false, true].into_iter().map(|threads| {
                 let app = app.clone();
                 layout_card(threads, channel_post_order).on_click(move |_, _, cx| {
                     app.update(cx, |state, cx| {

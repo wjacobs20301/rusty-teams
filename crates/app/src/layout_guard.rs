@@ -3727,8 +3727,17 @@ pub(crate) mod frames {
         visual.simulate_resize(size(px(1440.), px(1000.)));
         visual.update(|_, cx| {
             state.update(cx, |state, cx| {
-                state.set_channel_post_order(ChannelPostOrder::OldestFirst, cx);
+                assert_eq!(state.channel_post_order, ChannelPostOrder::NewestFirst);
                 state.open_settings(SettingsSection::Chats, cx);
+            })
+        });
+        collect(&mut visual, Some("settings-layout-posts"));
+        let posts = visual.debug_bounds("settings-layout-posts").unwrap();
+        let threads = visual.debug_bounds("settings-layout-threads").unwrap();
+        assert!(posts.right() <= threads.left());
+        visual.update(|_, cx| {
+            state.update(cx, |state, cx| {
+                state.set_channel_post_order(ChannelPostOrder::OldestFirst, cx);
             })
         });
         for (id, expected) in [
