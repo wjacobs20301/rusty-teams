@@ -17,8 +17,8 @@ const META_CHANNEL_POST_ORDER: &str = "chat.channel_post_order";
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ChannelPostOrder {
     /// Chronological root messages with replies in a separate pane.
-    #[default]
     Threads,
+    #[default]
     NewestFirst,
     OldestFirst,
 }
@@ -36,7 +36,8 @@ impl ChannelPostOrder {
         match value {
             Some("oldest_first") => Self::OldestFirst,
             Some("newest_first") => Self::NewestFirst,
-            _ => Self::Threads,
+            Some("threads") => Self::Threads,
+            _ => Self::default(),
         }
     }
 }
@@ -280,9 +281,12 @@ mod tests {
     }
 
     #[test]
-    fn channel_layout_defaults_to_threads_and_preserves_explicit_post_orders() {
+    fn channel_layout_defaults_to_newest_posts_and_preserves_explicit_choices() {
         let store = Store::open_in_memory().unwrap();
-        assert_eq!(stored_channel_post_order(&store), ChannelPostOrder::Threads);
+        assert_eq!(
+            stored_channel_post_order(&store),
+            ChannelPostOrder::NewestFirst
+        );
         store
             .set_meta(META_CHANNEL_POST_ORDER, "oldest_first")
             .unwrap();
@@ -297,6 +301,9 @@ mod tests {
             assert_eq!(stored_channel_post_order(&store), order);
         }
         store.set_meta(META_CHANNEL_POST_ORDER, "unknown").unwrap();
-        assert_eq!(stored_channel_post_order(&store), ChannelPostOrder::Threads);
+        assert_eq!(
+            stored_channel_post_order(&store),
+            ChannelPostOrder::NewestFirst
+        );
     }
 }

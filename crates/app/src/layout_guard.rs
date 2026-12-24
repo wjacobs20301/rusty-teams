@@ -5668,6 +5668,10 @@ pub(crate) mod frames {
         visual.simulate_resize(size(px(1280.), px(800.)));
         visual.update(|_, cx| {
             state.update(cx, |state, cx| {
+                state.set_channel_post_order(
+                    crate::chat_settings_actions::ChannelPostOrder::Threads,
+                    cx,
+                );
                 state.select(Selection::Channel(PINNED_CHANNEL.to_owned()), cx);
             });
         });

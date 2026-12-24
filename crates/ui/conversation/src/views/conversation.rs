@@ -4000,15 +4000,15 @@ mod tests {
         cx.update(|cx| {
             let app = cx.new(|_| AppState::new(store.clone(), Mode::default()));
             app.update(cx, |state, cx| {
-                state.set_channel_override(channel.into(), Some(ChannelPostOrder::NewestFirst), cx);
+                state.set_channel_override(channel.into(), Some(ChannelPostOrder::Threads), cx);
             });
             let other = cx.new(|_| AppState::new(store.clone(), Mode::default()));
             other.update(cx, |state, cx| {
                 assert_eq!(
                     state.channel_overrides.get(channel),
-                    Some(&ChannelPostOrder::NewestFirst)
+                    Some(&ChannelPostOrder::Threads)
                 );
-                assert_eq!(state.channel_post_order, ChannelPostOrder::Threads);
+                assert_eq!(state.channel_post_order, ChannelPostOrder::NewestFirst);
                 assert!(!state.channel_overrides.contains_key("demo-channel-1-2"));
                 state.set_channel_override(channel.into(), None, cx);
             });
@@ -4026,6 +4026,7 @@ mod tests {
         let (handle, view) = cx.update(|cx| {
             let app = cx.new(|_| {
                 let mut state = AppState::new(store, Mode::default());
+                state.channel_post_order = crate::chat_settings_actions::ChannelPostOrder::Threads;
                 state.selection = Some(Selection::Channel("demo-channel-1-1".into()));
                 state
             });
