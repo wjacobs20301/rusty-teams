@@ -314,8 +314,9 @@ settings:
     presets: "Predefinições"
     presets_detail: "Aplicar cores, fonte e ícone correspondente. Manter tema e zoom."
     app_icon: Ícone do aplicativo
-    app_icon_detail: Siga o esquema de cores ou escolha um ícone fixo.
-    app_icon_auto: Automático
+    app_icon_detail: Use a cor de destaque desta conta ou mantenha o ícone original do Rusty Teams.
+    app_icon_auto: Cor de destaque
+    app_icon_original: Original
     app_icon_blue: Azul
     color_scheme: Esquema de cores
     color_scheme_detail: As cores a serem usadas no Rusty Teams

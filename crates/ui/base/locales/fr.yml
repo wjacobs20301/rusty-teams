@@ -314,8 +314,9 @@ settings:
     presets: "Préréglages"
     presets_detail: "Appliquer les couleurs, la police et une icône assortie. Le thème et le zoom restent inchangés."
     app_icon: Icône de l’application
-    app_icon_detail: Suivez les couleurs du thème ou choisissez une icône fixe.
-    app_icon_auto: Automatique
+    app_icon_detail: Utilisez la couleur d’accent de ce compte ou gardez l’icône Rusty Teams d’origine.
+    app_icon_auto: Couleur d’accent
+    app_icon_original: Originale
     app_icon_blue: Bleu
     color_scheme: Jeu de couleurs
     color_scheme_detail: Les couleurs de Rusty Teams

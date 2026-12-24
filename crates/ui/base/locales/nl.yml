@@ -249,8 +249,9 @@ settings:
     presets: "Voorinstellingen"
     presets_detail: "Pas kleuren, lettertype en bijpassend pictogram toe. Behoud thema en zoom."
     app_icon: App-pictogram
-    app_icon_detail: Volg het kleurenschema of kies een vast pictogram.
-    app_icon_auto: Automatisch
+    app_icon_detail: Gebruik de accentkleur van dit account of houd het oorspronkelijke Rusty Teams-pictogram.
+    app_icon_auto: Accentkleur
+    app_icon_original: Origineel
     app_icon_blue: Blauw
     color_scheme: Kleurenschema
     color_scheme_detail: De kleuren voor Rusty Teams

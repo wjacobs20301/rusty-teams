@@ -314,8 +314,9 @@ settings:
     presets: "外觀預設"
     presets_detail: "套用配色、字型及相符的圖示，保留佈景主題和縮放比例。"
     app_icon: 應用程式圖示
-    app_icon_detail: 跟隨配色方式或選擇固定圖示。
-    app_icon_auto: 跟隨配色方式
+    app_icon_detail: 使用此帳戶的輔色或保留原始 Rusty Teams 圖示。
+    app_icon_auto: 符合輔色
+    app_icon_original: 原始圖示
     app_icon_blue: 藍色
     color_scheme: 配色方案
     color_scheme_detail: Rusty Teams 使用的色彩風格

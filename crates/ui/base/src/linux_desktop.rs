@@ -184,7 +184,7 @@ pub fn install_binary(executable: &Path, layout: &Layout) -> io::Result<PathBuf>
         }
     }
     make_executable(&target)?;
-    install_icon(layout, crate::app_icon::AppIcon::RustyTeams.png()).map_err(io::Error::other)?;
+    install_icon(layout, crate::app_icon::ORIGINAL).map_err(io::Error::other)?;
     write_desktop_entry(layout, &target)?;
     refresh_desktop_caches(layout);
     Ok(target)
@@ -321,7 +321,7 @@ pub fn refresh_desktop_caches(layout: &Layout) {
 /// GNOME and KDE draw the dock and app grid from the `.desktop` entry's icon, which a
 /// Wayland window cannot replace, so the chosen app icon goes into the user's `hicolor`.
 /// Writes run one at a time and only the latest choice is applied.
-pub fn show_app_icon(bytes: &'static [u8], is_default: bool) {
+pub fn show_app_icon(bytes: std::sync::Arc<[u8]>, is_default: bool) {
     static LATEST: AtomicU64 = AtomicU64::new(0);
     static WRITING: Mutex<()> = Mutex::new(());
     // A Flatpak's data folder and icon name are its own; nothing reads a copy written there.
@@ -339,10 +339,10 @@ pub fn show_app_icon(bytes: &'static [u8], is_default: bool) {
         if LATEST.load(Ordering::SeqCst) != request {
             return;
         }
-        let plan = icon_plan(&layout, bytes, is_default);
+        let plan = icon_plan(&layout, &bytes, is_default);
         let applied = match plan {
             IconPlan::Keep => true,
-            IconPlan::Write => install_icon(&layout, bytes).is_ok(),
+            IconPlan::Write => install_icon(&layout, &bytes).is_ok(),
             IconPlan::Remove => ICON_SIZES
                 .iter()
                 .all(|size| remove(layout.icon_file(*size)).is_ok()),

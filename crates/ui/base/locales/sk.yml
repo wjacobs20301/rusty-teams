@@ -314,8 +314,9 @@ settings:
     presets: "Predvoľby vzhľadu"
     presets_detail: "Použiť farby, písmo a zodpovedajúcu ikonu. Zachovať motív a priblíženie."
     app_icon: Ikona aplikácie
-    app_icon_detail: Použite farebnú schému alebo vyberte pevnú ikonu.
-    app_icon_auto: Automaticky
+    app_icon_detail: Použite farbu zvýraznenia tohto účtu alebo ponechajte pôvodnú ikonu Rusty Teams.
+    app_icon_auto: Farba zvýraznenia
+    app_icon_original: Pôvodná
     app_icon_blue: Modrá
     color_scheme: Farebná schéma
     color_scheme_detail: Farby používané v aplikácii Rusty Teams

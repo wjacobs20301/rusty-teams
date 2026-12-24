@@ -73,7 +73,7 @@ pub fn apply_preset(blue: bool, store: &Store, cx: &mut App) {
             &theme::RUSTY_TEAMS
         },
         pending_scheme: None,
-        icon_override: None,
+        original_icon: false,
         font: if blue {
             FontChoice::Teams
         } else {
@@ -135,6 +135,7 @@ fn store_settings(settings: AppearanceSettings, store: &Store, cx: &mut App) {
 
 fn store_settings_in_memory(settings: AppearanceSettings, cx: &mut App) {
     let system = system(cx);
+    crate::views::title_bar::discard_old_icons(settings.scheme_icon(), cx);
     cx.set_global(ActiveAppearance { settings, system });
 }
 
@@ -200,10 +201,10 @@ pub fn set_color_scheme(scheme: &'static ColorScheme, store: &Store, cx: &mut Ap
     restyle(cx);
 }
 
-pub fn set_app_icon(icon: Option<appearance::AppIcon>, store: &Store, cx: &mut App) {
+pub fn set_app_icon(original_icon: bool, store: &Store, cx: &mut App) {
     store_settings(
         AppearanceSettings {
-            icon_override: icon,
+            original_icon,
             ..current(cx)
         },
         store,
@@ -299,7 +300,7 @@ mod tests {
             for blue in [true, false] {
                 apply_preset(blue, &store, cx);
                 let saved = appearance::load(&store);
-                assert_eq!(saved.icon_override, None);
+                assert!(!saved.original_icon);
                 assert_eq!(saved.theme, ThemeChoice::HighContrast);
                 assert_eq!(saved.color_scheme.id == "teams", blue);
                 assert!(cx.reduce_motion());
