@@ -500,6 +500,11 @@ impl CallModel {
                 }
             }
             CallUpdate::Levels { local, remote } => {
+                if self.hold != HoldState::Active
+                    || !matches!(self.state, CallState::Connected { .. })
+                {
+                    return;
+                }
                 self.local_speaking = !self.muted && self.local_detector.update(local);
                 // Nobody hears the microphone while muted, on hold or
                 // reconnecting, so the row stays dark although levels come.
@@ -527,6 +532,11 @@ impl CallModel {
                 self.refresh_layout(Instant::now());
             }
             CallUpdate::Speakers(mris) => {
+                if self.hold != HoldState::Active
+                    || matches!(self.state, CallState::Reconnecting { .. })
+                {
+                    return;
+                }
                 self.speaking_mris = mris;
                 self.refresh_layout(Instant::now());
             }
@@ -578,7 +588,7 @@ impl CallModel {
                 // Nobody hears the microphone on hold: the row goes dark at
                 // once, not with the next level tick.
                 if hold != HoldState::Active {
-                    self.mic_level = 0;
+                    self.silence();
                 }
             }
             CallUpdate::Health(health) => self.health.apply(health),
@@ -1618,6 +1628,13 @@ mod tests {
             remote: 0.0,
         });
         assert_eq!(model.mic_level, 0);
+        assert!(!model.local_speaking && !model.remote_speaking);
+        model.apply(CallUpdate::Hold(HoldState::Active));
+        model.apply(CallUpdate::Levels {
+            local: 0.5,
+            remote: 0.5,
+        });
+        assert!(model.local_speaking && model.remote_speaking);
     }
 
     #[test]
@@ -1647,6 +1664,12 @@ mod tests {
         });
         model.apply(CallUpdate::State(CallState::Reconnecting { since }));
         assert!(model.is_reconnecting());
+        model.apply(CallUpdate::Levels {
+            local: 0.5,
+            remote: 0.5,
+        });
+        model.apply(CallUpdate::Speakers(vec!["peer".into()]));
+        assert!(model.speaking_mris.is_empty());
         assert_eq!(model.connected_since, Some(since));
         assert!(!model.remote_speaking && !model.local_speaking);
     }

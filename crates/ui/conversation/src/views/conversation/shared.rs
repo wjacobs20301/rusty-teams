@@ -194,6 +194,11 @@ impl ConversationView {
             self.pane,
             available,
             &TabBarActions { select, open },
+            &crate::i18n::tr(if self.threaded_channel(cx) {
+                "conversation.tab.chat"
+            } else {
+                "conversation.tab.posts"
+            }),
         ))
     }
 
@@ -249,6 +254,7 @@ impl ConversationView {
         if self.pane == pane {
             return;
         }
+        self.close_thread_panel(cx);
         self.pane = pane;
         self.shared.selected.clear();
         if pane == ChannelPane::Shared {

@@ -144,10 +144,7 @@ fn row(
                 .text_size(px(20.))
                 .line_height(px(ROW_HEIGHT))
                 .font_family(theme::EMOJI_FONT_FAMILY)
-                .child(emoticons::emoji_presentation(&emoticons::with_tone(
-                    found.glyph,
-                    skin_tone,
-                )))
+                .child(emoticons::picture(&emoticons::with_tone(found.glyph, skin_tone), 20.))
                 .into_any_element(),
         ),
         Suggestion::Custom {

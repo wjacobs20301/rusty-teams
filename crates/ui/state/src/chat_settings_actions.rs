@@ -11,11 +11,14 @@ use crate::runtime;
 
 const META_MARKDOWN_MODE: &str = "compose.markdown_mode";
 const META_ACTIONS_ON_RIGHT_CLICK: &str = "chat.message_actions_on_right_click";
+const META_LAST_POST_ORDER: &str = "chat.last_post_order";
 const META_CHANNEL_POST_ORDER: &str = "chat.channel_post_order";
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ChannelPostOrder {
+    /// Chronological root messages with replies in a separate pane.
     #[default]
+    Threads,
     NewestFirst,
     OldestFirst,
 }
@@ -23,6 +26,7 @@ pub enum ChannelPostOrder {
 impl ChannelPostOrder {
     fn as_meta(self) -> &'static str {
         match self {
+            Self::Threads => "threads",
             Self::NewestFirst => "newest_first",
             Self::OldestFirst => "oldest_first",
         }
@@ -31,7 +35,8 @@ impl ChannelPostOrder {
     fn from_meta(value: Option<&str>) -> Self {
         match value {
             Some("oldest_first") => Self::OldestFirst,
-            _ => Self::NewestFirst,
+            Some("newest_first") => Self::NewestFirst,
+            _ => Self::Threads,
         }
     }
 }
@@ -63,7 +68,36 @@ pub fn shown_receipt(settings: &ChatAccountSettings, receipt: Receipt) -> Receip
     }
 }
 
+pub type ChannelOverrides = std::collections::HashMap<String, ChannelPostOrder>;
+const OVERRIDES: &str = "chat.channel_overrides.v1";
+pub fn stored_overrides(store: &Store) -> ChannelOverrides {
+    store
+        .meta(OVERRIDES)
+        .ok()
+        .flatten()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
 impl AppState {
+    pub fn set_channel_override(
+        &mut self,
+        id: String,
+        choice: Option<ChannelPostOrder>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(value) = choice {
+            self.channel_overrides.insert(id, value);
+        } else {
+            self.channel_overrides.remove(&id);
+        }
+        if let Ok(raw) = serde_json::to_string(&self.channel_overrides) {
+            let _ = self.store.set_meta(OVERRIDES, &raw);
+        }
+        cx.emit(AppEvent::ChatSettings);
+        cx.notify();
+    }
+
     pub fn account_chat_settings(&self) -> ChatAccountSettings {
         self.chat_settings.settings()
     }
@@ -137,9 +171,25 @@ impl AppState {
         cx.notify();
     }
 
+    pub fn show_channel_posts(&mut self, cx: &mut Context<Self>) {
+        if self.channel_post_order == ChannelPostOrder::Threads {
+            let last = self.store.meta(META_LAST_POST_ORDER).ok().flatten();
+            let order = match ChannelPostOrder::from_meta(last.as_deref()) {
+                ChannelPostOrder::OldestFirst => ChannelPostOrder::OldestFirst,
+                _ => ChannelPostOrder::NewestFirst,
+            };
+            self.set_channel_post_order(order, cx);
+        }
+    }
+
     pub fn set_channel_post_order(&mut self, order: ChannelPostOrder, cx: &mut Context<Self>) {
         if self.channel_post_order == order {
             return;
+        }
+        if order == ChannelPostOrder::Threads {
+            let _ = self
+                .store
+                .set_meta(META_LAST_POST_ORDER, self.channel_post_order.as_meta());
         }
         self.channel_post_order = order;
         let _ = self
@@ -230,12 +280,9 @@ mod tests {
     }
 
     #[test]
-    fn channel_post_order_is_a_local_setting_that_defaults_to_newest_first() {
+    fn channel_layout_defaults_to_threads_and_preserves_explicit_post_orders() {
         let store = Store::open_in_memory().unwrap();
-        assert_eq!(
-            stored_channel_post_order(&store),
-            ChannelPostOrder::NewestFirst
-        );
+        assert_eq!(stored_channel_post_order(&store), ChannelPostOrder::Threads);
         store
             .set_meta(META_CHANNEL_POST_ORDER, "oldest_first")
             .unwrap();
@@ -243,10 +290,13 @@ mod tests {
             stored_channel_post_order(&store),
             ChannelPostOrder::OldestFirst
         );
+        for order in [ChannelPostOrder::NewestFirst, ChannelPostOrder::Threads] {
+            store
+                .set_meta(META_CHANNEL_POST_ORDER, order.as_meta())
+                .unwrap();
+            assert_eq!(stored_channel_post_order(&store), order);
+        }
         store.set_meta(META_CHANNEL_POST_ORDER, "unknown").unwrap();
-        assert_eq!(
-            stored_channel_post_order(&store),
-            ChannelPostOrder::NewestFirst
-        );
+        assert_eq!(stored_channel_post_order(&store), ChannelPostOrder::Threads);
     }
 }

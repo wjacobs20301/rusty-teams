@@ -35,6 +35,7 @@ const RECENT_MESSAGES_FOR_TYPING: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuickView {
+    FollowedThreads,
     Mentions,
     Drafts,
     Saved,
@@ -44,6 +45,7 @@ impl QuickView {
     pub fn title(self) -> String {
         match self {
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions"),
+            QuickView::FollowedThreads => app_base::ui_locale::tr("sidebar.quick_view.threads"),
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved"),
         }
@@ -52,6 +54,9 @@ impl QuickView {
     pub fn empty_text(self) -> String {
         match self {
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions_empty"),
+            QuickView::FollowedThreads => {
+                app_base::ui_locale::tr("sidebar.quick_view.threads_empty")
+            }
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts_empty"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved_empty"),
         }
@@ -309,8 +314,10 @@ pub struct AppState {
     typing_timer_running: bool,
     pub(crate) sidebar_load: crate::sidebar_load::SidebarLoad,
     pub(crate) warm_chats: crate::warm_chats::WarmChats,
+    pub(crate) outbox_counts: (i64, i64),
     pub local_previews: HashMap<String, LocalPreview>,
     pub quick_view: Option<QuickView>,
+    pub followed_threads: Vec<crate::followed_threads::FollowedThread>,
     pub manage_team: Option<crate::manage_team::ManageTeam>,
     pub scheduled: Vec<ScheduledDraft>,
     pub scheduled_polling: bool,
@@ -380,6 +387,7 @@ pub struct AppState {
     pub chat_settings: teams_core::ChatSettingsDocument,
     pub markdown_mode: bool,
     pub actions_on_right_click: bool,
+    pub channel_overrides: crate::chat_settings_actions::ChannelOverrides,
     pub channel_post_order: crate::chat_settings_actions::ChannelPostOrder,
     marking_channels_read: bool,
     pub demo_chat_desktop: HashMap<String, teams_core::DesktopNotifications>,
@@ -537,7 +545,9 @@ impl AppState {
         let markdown_mode = crate::chat_settings_actions::stored_markdown_mode(&store);
         let actions_on_right_click =
             crate::chat_settings_actions::stored_actions_on_right_click(&store);
+        let channel_overrides = crate::chat_settings_actions::stored_overrides(&store);
         let channel_post_order = crate::chat_settings_actions::stored_channel_post_order(&store);
+        let followed_threads = crate::followed_threads::load(&store);
         let mailbox_locale =
             crate::call::calendar_prefs::load_calendar_prefs(&store).mailbox_locale;
         let regional_prefs = crate::regional_format::load_regional_prefs(&store);
@@ -621,8 +631,10 @@ impl AppState {
             typing_timer_running: false,
             sidebar_load: Default::default(),
             warm_chats: Default::default(),
+            outbox_counts: (0, 0),
             local_previews: HashMap::new(),
             quick_view: None,
+            followed_threads,
             manage_team: None,
             scheduled: Vec::new(),
             scheduled_polling: false,
@@ -679,6 +691,7 @@ impl AppState {
             chat_settings,
             markdown_mode,
             actions_on_right_click,
+            channel_overrides,
             channel_post_order,
             marking_channels_read: false,
             demo_chat_desktop: HashMap::new(),
@@ -722,6 +735,7 @@ impl AppState {
             spellcheck: Default::default(),
             section_changes: crate::section_actions::SectionChanges::default(),
         };
+        state.outbox_counts = state.store.outbox_counts().unwrap_or_default();
         state.local_previews = load_local_previews(&state.store);
         let (downloads, downloads_history_loaded) =
             crate::download_actions::load_saved_downloads(&state.store);
@@ -2541,6 +2555,9 @@ impl AppState {
     }
 
     pub fn apply(&mut self, event: BackendEvent, cx: &mut Context<Self>) {
+        if let BackendEvent::Core(CoreEvent::MessagesChanged { conversation_id }) = &event {
+            self.track_channel_replies(conversation_id, cx);
+        }
         match event {
             BackendEvent::Connection(connection) => {
                 if matches!(connection, ConnectionState::LoginRequired) {

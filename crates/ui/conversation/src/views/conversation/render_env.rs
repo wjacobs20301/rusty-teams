@@ -589,7 +589,13 @@ impl RenderEnv {
         });
     }
 
-    pub fn post_actions(&self, post: &PostRow, window: &mut Window, cx: &mut App) -> PostActions {
+    pub fn post_actions(
+        &self,
+        post: &PostRow,
+        threaded: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> PostActions {
         self.request_author_presence(&post.root, cx);
         let root_key = post.root.key.clone();
         let is_local =
@@ -613,6 +619,7 @@ impl RenderEnv {
         let mut replies: Vec<RowActions> = post
             .replies
             .iter()
+            .filter(|_| !threaded)
             .map(|reply| self.message_actions(reply, window, cx))
             .collect();
         if !is_local {

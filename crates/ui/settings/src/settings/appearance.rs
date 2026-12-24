@@ -5,11 +5,12 @@ use gpui_kit::*;
 use crate::active_appearance;
 use crate::active_locale;
 use crate::app_state::AppState;
-use crate::appearance::{FontChoice, ThemeChoice};
+use crate::appearance::{AppIcon, FontChoice, ThemeChoice};
 use crate::i18n::tr;
 use crate::theme::{self, Palette, Shade};
 use crate::views::settings_rows::{
-    Choice, ROW_INSET, caption, control_row, radio, select_with_width, titled,
+    Choice, ROW_INSET, caption, control_row, radio, select_with_width, text_button, titled,
+    toggle_row,
 };
 use app_base::ui_locale::LocalePreference;
 
@@ -31,6 +32,8 @@ fn language_label(pref: LocalePreference) -> String {
 
 pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
     let current = active_appearance::current(cx);
+    let motion_app = app.clone();
+    let forced = active_appearance::motion_forced(cx);
     let locale_pref = active_locale::current_preference(cx);
     let mut preferences = vec![LocalePreference::Auto];
     preferences.extend(
@@ -76,6 +79,36 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         }
         None => tr("settings.appearance.color_scheme_detail"),
     };
+    let icon_tiles = std::iter::once(None)
+        .chain(AppIcon::ALL.map(Some))
+        .map(|choice| {
+            let app = app.clone();
+            let label = match choice {
+                None => tr("settings.appearance.app_icon_auto"),
+                Some(AppIcon::RustyTeams) => "Rusty Teams".to_owned(),
+                Some(AppIcon::Blue) => tr("settings.appearance.app_icon_blue"),
+            };
+            tile(
+                SharedString::from(format!(
+                    "settings-app-icon-{}",
+                    choice.map_or("auto", AppIcon::key)
+                )),
+                label,
+                choice == current.icon_override,
+                preview_frame(theme::background())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        img(app_widgets::views::title_bar::app_icon_preview(choice)).size(px(64.)),
+                    ),
+            )
+            .w(px(192.))
+            .on_click(move |_, _, cx| {
+                let store = app.read(cx).store.clone();
+                active_appearance::set_app_icon(choice, &store, cx);
+            })
+        });
     let theme_choices = ThemeChoice::ALL
         .into_iter()
         .map(|choice| {
@@ -124,6 +157,19 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
         .child(caption(tr("settings.caption.theme")))
+        .child(
+            toggle_row(
+                "settings-motion",
+                tr("settings.appearance.motion"),
+                tr("settings.appearance.motion_detail"),
+                theme::text_muted(),
+                forced,
+            )
+            .on_click(move |_, _, cx| {
+                let store = motion_app.read(cx).store.clone();
+                active_appearance::set_motion(!forced, &store, cx);
+            }),
+        )
         .child(control_row(
             tr("settings.appearance.theme"),
             theme_detail,
@@ -136,14 +182,42 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             ),
         ))
         .when(cfg!(target_os = "linux"), |page| page.child(font_row))
+        .child(control_row(
+            tr("settings.appearance.presets"),
+            tr("settings.appearance.presets_detail"),
+            h_flex()
+                .gap_2()
+                .children(
+                    [(true, "Blue"), (false, "Rusty Teams")].map(|(blue, label)| {
+                        let app = app.clone();
+                        text_button(
+                            label,
+                            if blue {
+                                tr("settings.appearance.app_icon_blue")
+                            } else {
+                                label.to_owned()
+                            },
+                        )
+                        .on_click(move |_, _, cx| {
+                            let store = app.read(cx).store.clone();
+                            active_appearance::apply_preset(blue, &store, cx);
+                        })
+                    }),
+                ),
+        ))
         .child(choice_group(
             tr("settings.appearance.color_scheme"),
             scheme_detail,
             scheme_tiles,
         ))
+        .child(choice_group(
+            tr("settings.appearance.app_icon"),
+            tr("settings.appearance.app_icon_detail"),
+            icon_tiles,
+        ))
 }
 
-fn choice_group(
+pub(super) fn choice_group(
     title: impl Into<SharedString>,
     detail: impl Into<SharedString>,
     tiles: impl Iterator<Item = Stateful<Div>>,
@@ -163,7 +237,12 @@ fn choice_group(
         )
 }
 
-fn tile(id: SharedString, label: &'static str, selected: bool, preview: Div) -> Stateful<Div> {
+fn tile(
+    id: SharedString,
+    label: impl Into<SharedString>,
+    selected: bool,
+    preview: Div,
+) -> Stateful<Div> {
     v_flex()
         .id(id)
         .w(px(TILE_WIDTH))
@@ -187,7 +266,7 @@ fn tile(id: SharedString, label: &'static str, selected: bool, preview: Div) -> 
                         .text_size(px(14.))
                         .line_height(px(20.))
                         .text_color(theme::text())
-                        .child(label),
+                        .child(label.into()),
                 )
                 .child(radio(selected)),
         )

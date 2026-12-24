@@ -280,6 +280,9 @@ settings:
     schedule_error: "Could not save the weekly pause."
     turn_off_all: Turn off all notifications
     turn_off_all_detail: "No toasts, desktop notifications, sounds, ringing, meeting reminders, or taskbar flashing. Unread badges stay"
+    system_notifications: Use system notifications for messages
+    system_notifications_detail: Allow notifications in your system settings, then send a test below.
+    unread_badge: Show the unread count on the app icon
     flash_taskbar: Flash taskbar when notifications are received
     flash_taskbar_detail: "On new messages, until you open the window"
     play_sounds: Play sounds with notifications
@@ -306,6 +309,10 @@ settings:
     show_preview_detail: "Off: only \"New message\""
     team_mentions: "Team @mentions"
   appearance:
+    app_icon: App icon
+    app_icon_detail: Follow the color scheme or choose a fixed icon.
+    app_icon_auto: Match color scheme
+    app_icon_blue: Blue
     color_scheme: Color scheme
     color_scheme_detail: The colors to use for Rusty Teams
     color_scheme_detail_custom: "The colors to use for Rusty Teams. Add your own as .toml files in %{path}"
@@ -318,6 +325,10 @@ settings:
     theme_dark: Dark
     theme_high_contrast: High contrast
     font: Font
+    motion: "Reduce motion"
+    motion_detail: "Limit interface animations even when system animations are on."
+    presets: "Appearance presets"
+    presets_detail: "Apply colors, font and a matching app icon. Keep your theme and zoom."
     font_detail: Font for Rusty Teams
     font_teams: Teams font
     font_system: System font
@@ -340,15 +351,19 @@ settings:
       detail: "Calendar weeks, months and date pickers start on this day"
       auto: "Automatic (%{day})"
   chats:
+    channel_threads: "Threads"
     customize_view: "Customize view"
     viewing_chats_channels: "Viewing chats and channels"
     viewing_chats_channels_detail: "Choose how chats, teams, and channels appear in the sidebar."
     combined: "Combined"
     separate: "Separate"
-    channel_newest_first: "Newest activity first"
+    channel_default: "Use app default"
+    channel_override: "My layout for this channel"
+    channel_post_order: "Post order"
+    channel_newest_first: "Newest first"
     channel_oldest_first: "Oldest first"
-    channel_posts: "Channel posts"
-    channel_posts_detail: "Order of posts in a channel's Posts feed"
+    channel_posts: "Channel layout"
+    channel_posts_detail: "Choose how channel posts appear on this device. In Threads, new messages appear at the bottom and replies open on the side."
     density: Message density
     read_receipts: Read receipts
     message_actions: Show message actions on right click
@@ -516,6 +531,17 @@ tray:
   notifications: Notifications
   mute_sound: Mute sound
 notify:
+  delivery_app: "Messages use in-app banners."
+  delivery_system: "System notifications selected. Send a test to check delivery."
+  delivery_off: "Notifications are off. A test bypasses message rules."
+  delivery_bundle: "Open the installed Rusty Teams.app to use system notifications."
+  delivery_denied: "Notifications blocked. Allow Rusty Teams in System Settings → Notifications."
+  delivery_accepted: "macOS accepted the last notification. Focus may silence banners."
+  delivery_error: "macOS could not accept the last notification. Check System Settings → Notifications."
+  badge_test: "App icon badge"
+  badge_button: "Test badge"
+  badge_running: "Testing for four seconds…"
+  badge_detail: "Show 1 for four seconds on supported desktops. Your unread messages stay unchanged."
   mark_read: Mark as read
   reply: Reply
   decline: Decline
@@ -1314,6 +1340,7 @@ auth:
     back_to_org: "Back to %{name}"
     personal_account_unsupported: Personal Microsoft accounts are not supported yet. Sign in with a work or school account. The app checks again once a minute.
     live_unavailable: Live updates unavailable
+    unsent: "%{pending} pending · %{failed} need review"
     last_synced: "Last synced %{time}"
     sign_in_page: "Sign-in page: %{host}"
   email_prompt:
@@ -1364,6 +1391,8 @@ status_menu:
   org_live_blocked: No notifications from this organization. Your organization's network blocks them. Switch to see new messages.
   view_account: View account
   sign_out: "Sign out"
+  open_second: Open second profile
+  open_default: Open default profile
   switch_account: Switch account
   set_status_message: Set status message
   resume_notifications: Resume notifications
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: Meeting chats
     muted: Muted
   quick_view:
+    threads: "Followed threads"
+    threads_empty: "Follow a channel thread to see replies here."
+    caught_up: "No unread threads."
+    unread_only: "Unread only"
+    show_all: "Show all"
+    follow: "Follow"
+    unfollow: "Unfollow"
     mentions: Mentions
     drafts: Drafts
     saved: Saved
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "Today %{time}"
   outbox:
+    check_delivery: "Delivery uncertain. Check the conversation before retrying."
     unreadable: "The saved message could not be read"
   org:
     not_saved: "%{file} not saved"

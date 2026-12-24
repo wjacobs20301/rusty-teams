@@ -348,8 +348,11 @@ pub(super) fn settle_microphone(
         && !s.audio_disabled
         && live.audio.as_ref().is_some_and(AudioSetup::uses_devices)
     {
-        // Another call switched it off, or it did not start after our own capture ended.
-        if own_capture.is_none() && !s.factory.adm_recording_enabled() {
+        // A driver can drop its recording stream while the platform
+        // recording flag is still set. Reuse the bounded warm-up path.
+        if own_capture.is_none()
+            && (!s.factory.adm_recording_enabled() || !s.factory.recording_is_initialized())
+        {
             if s.mic.may_open_by_itself() {
                 s.mic.phase = Phase::Released;
                 timeline.record("microphone lost", "opening it again");
@@ -710,8 +713,12 @@ mod tests {
         let mut mic = MicStart::settled();
         mic.note_switch(true);
         assert_eq!(mic.status(), MicStatus::Ready);
-        mic.note_switch(false);
+        mic.note_switch(devices::device_switch_applied(true, false));
         assert_eq!(mic.status(), MicStatus::Failed);
+        ready_to_retry(&mut mic);
+        assert!(mic.retry_due(false, None, true));
+        assert!(!mic.retry_due(true, None, true));
+        assert!(!mic.retry_due(false, None, false));
     }
 
     #[test]

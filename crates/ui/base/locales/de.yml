@@ -280,6 +280,9 @@ settings:
     schedule_error: "Die wöchentliche Pause konnte nicht gespeichert werden."
     turn_off_all: Alle Benachrichtigungen ausschalten
     turn_off_all_detail: "Keine Toasts, Desktop-Benachrichtigungen, Töne, Klingeln, Besprechungserinnerungen oder blinkende Taskleiste. Ungelesen-Markierungen bleiben"
+    system_notifications: Systembenachrichtigungen für Nachrichten verwenden
+    system_notifications_detail: Erlaube Benachrichtigungen in den Systemeinstellungen und sende unten einen Test.
+    unread_badge: Anzahl ungelesener Nachrichten am App-Symbol anzeigen
     flash_taskbar: Taskleiste bei Benachrichtigungen blinken lassen
     flash_taskbar_detail: "Bei neuen Nachrichten, bis Sie das Fenster öffnen"
     play_sounds: Töne bei Benachrichtigungen abspielen
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "Aus: nur «Neue Nachricht»"
     team_mentions: "@Erwähnungen im Team"
   appearance:
+    motion: "Bewegung reduzieren"
+    motion_detail: "Animationen auch bei aktiven Systemanimationen begrenzen."
+    presets: "Voreinstellungen"
+    presets_detail: "Farben, Schrift und passendes App-Symbol anwenden. Design und Zoom bleiben erhalten."
+    app_icon: App-Symbol
+    app_icon_detail: Dem Farbschema folgen oder ein festes Symbol wählen.
+    app_icon_auto: Automatisch
+    app_icon_blue: Blau
     color_scheme: Farbschema
     color_scheme_detail: Die Farben für Rusty Teams
     color_scheme_detail_custom: "Die Farben für Rusty Teams. Eigene Schemas als .toml-Dateien in %{path} ablegen"
@@ -340,15 +351,19 @@ settings:
       detail: "Wochen, Monate und Datumsauswahl im Kalender beginnen an diesem Tag"
       auto: "Automatisch (%{day})"
   chats:
+    channel_default: "App-Standard"
+    channel_override: "Mein Layout für diesen Kanal"
+    channel_threads: "Threads"
     customize_view: "Ansicht anpassen"
     viewing_chats_channels: "Anzeige von Chats und Kanälen"
     viewing_chats_channels_detail: "Wählen Sie, wie Chats, Teams und Kanäle in der Seitenleiste angezeigt werden."
     combined: "Kombiniert"
     separate: "Getrennt"
-    channel_newest_first: "Neueste Aktivität zuerst"
+    channel_post_order: "Reihenfolge der Beiträge"
+    channel_newest_first: "Neueste zuerst"
     channel_oldest_first: "Älteste zuerst"
-    channel_posts: "Kanalbeiträge"
-    channel_posts_detail: "Reihenfolge der Beiträge im Beitragsfeed eines Kanals"
+    channel_posts: "Kanallayout"
+    channel_posts_detail: "Lokale Ansicht. In Threads erscheinen neue Nachrichten unten und Antworten rechts."
     density: Nachrichtendichte
     read_receipts: Lesebestätigungen
     message_actions: Nachrichtenaktionen per Rechtsklick anzeigen
@@ -516,6 +531,17 @@ tray:
   notifications: Benachrichtigungen
   mute_sound: Ton stumm schalten
 notify:
+  delivery_app: "Nachrichten erscheinen als Banner in der App."
+  delivery_system: "Systemmitteilungen ausgewählt. Zum Prüfen einen Test senden."
+  delivery_off: "Mitteilungen aus. Der Test umgeht Nachrichtenregeln."
+  delivery_bundle: "Für Systemmitteilungen die installierte Rusty Teams.app öffnen."
+  delivery_denied: "Mitteilungen blockiert. Rusty Teams unter Systemeinstellungen → Mitteilungen erlauben."
+  delivery_accepted: "macOS hat die Mitteilung angenommen. Fokus kann Banner ausblenden."
+  delivery_error: "macOS konnte die Mitteilung nicht annehmen. Systemeinstellungen → Mitteilungen prüfen."
+  badge_test: "Kennzeichen am App-Symbol"
+  badge_button: "Kennzeichen testen"
+  badge_running: "Test für vier Sekunden…"
+  badge_detail: "Auf unterstützten Systemen erscheint vier Sekunden lang eine 1. Der Lesestatus bleibt erhalten."
   mark_read: Als gelesen markieren
   reply: Antworten
   decline: Ablehnen
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: "Teams nicht erreichbar, erneuter Versuch"
     personal_account_unsupported: Persönliche Microsoft-Konten werden noch nicht unterstützt. Melde dich mit einem Arbeits- oder Schulkonto an. Die App prüft etwa einmal pro Minute erneut.
   banner:
+    unsent: "%{pending} ausstehend · %{failed} prüfen"
     connecting: Verbindung wird hergestellt...
     reconnecting: Verbindung wird wiederhergestellt...
     offline: "Beim Verbinden mit Teams ist etwas schiefgelaufen. Stelle die Verbindung wieder her, um weiterzuschreiben."
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "Im Ordner anzeigen"
   failed: "Speichern fehlgeschlagen: %{reason}"
 status_menu:
+  open_second: "Zweites Profil öffnen"
+  open_default: "Standardprofil öffnen"
   guest_org: "%{name} (Gast)"
   org_sign_in: Bei dieser Organisation ist ein Problem aufgetreten. Wechseln Sie zu dieser Organisation, um weitere Informationen zu erhalten.
   org_live_blocked: Keine Benachrichtigungen von dieser Organisation. Das Netzwerk Ihrer Organisation blockiert sie. Wechseln Sie, um neue Nachrichten zu sehen.
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: Besprechungschats
     muted: Stummgeschaltet
   quick_view:
+    threads: "Gefolgte Threads"
+    threads_empty: "Folge einem Kanal-Thread, um hier Antworten zu sehen."
+    caught_up: "Keine ungelesenen Threads."
+    unread_only: "Nur ungelesene"
+    show_all: "Alle anzeigen"
+    follow: "Folgen"
+    unfollow: "Nicht mehr folgen"
     mentions: Erwähnungen
     drafts: Entwürfe
     saved: Gespeichert
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "Heute %{time}"
   outbox:
+    check_delivery: "Zustellung unklar. Vor dem erneuten Senden den Verlauf prüfen."
     unreadable: "Die gespeicherte Nachricht konnte nicht gelesen werden"
   org:
     not_saved: "%{file} nicht gespeichert"

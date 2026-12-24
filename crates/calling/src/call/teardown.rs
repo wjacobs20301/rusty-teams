@@ -86,6 +86,40 @@ pub(super) async fn stop_local_publish(
     }
 }
 
+// A broken route must not keep peers, video tasks and the callback route
+// alive for a full HTTP timeout per leg. Leave first, then end independent
+// legs together so even the last one gets a chance to reach the service.
+const CLEANUP_REQUEST_LIMIT: Duration = Duration::from_secs(4);
+
+async fn finish_signaling(
+    leave: impl std::future::Future<Output = Result<()>>,
+    legs: impl IntoIterator<Item = impl std::future::Future<Output = Result<()>>>,
+    limit: Duration,
+    timeline: &Timeline,
+) -> bool {
+    let clean = match timeout(limit, leave).await {
+        Ok(Ok(())) => true,
+        Ok(Err(error)) => {
+            timeline.record("leave failed", error.to_string());
+            false
+        }
+        Err(_) => {
+            timeline.record("leave failed", "request timed out");
+            false
+        }
+    };
+    let results =
+        futures_util::future::join_all(legs.into_iter().map(|leg| timeout(limit, leg))).await;
+    for result in results {
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => timeline.record("callLeg end failed", error.to_string()),
+            Err(_) => timeline.record("callLeg end failed", "request timed out"),
+        }
+    }
+    clean
+}
+
 pub(super) async fn tear_down(
     mut live: Live,
     inner: &Inner,
@@ -113,19 +147,17 @@ pub(super) async fn tear_down(
         } else {
             LeaveReason::Hangup
         };
-        match remote
-            .signaling
-            .leave(&remote.conversation, &remote.participant, reason)
-            .await
-        {
-            Ok(()) => report.left_cleanly = true,
-            Err(error) => timeline.record("leave failed", error.to_string()),
-        }
-        for call_leg in &live.call_legs {
-            if let Err(error) = remote.signaling.end_call_leg(call_leg).await {
-                timeline.record("callLeg end failed", error.to_string());
-            }
-        }
+        report.left_cleanly = finish_signaling(
+            remote
+                .signaling
+                .leave(&remote.conversation, &remote.participant, reason),
+            live.call_legs
+                .iter()
+                .map(|leg| remote.signaling.end_call_leg(leg)),
+            CLEANUP_REQUEST_LIMIT,
+            timeline,
+        )
+        .await;
     }
     if report.end.is_none()
         && let Some(callbacks) = live.callbacks.as_mut()
@@ -240,5 +272,47 @@ pub(super) async fn poll_broker(
             Ok(None) => tokio::time::sleep(BROKER_IDLE_WAIT).await,
             Err(_) => tokio::time::sleep(BROKER_RETRY_WAIT).await,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_stalled_leave_and_leg_do_not_prevent_other_cleanup() {
+        let timeline = Timeline::new(false);
+        let finished = std::cell::Cell::new(false);
+        let finish_flag = &finished;
+        let legs = [true, false].into_iter().map(|stall| async move {
+            if stall {
+                return std::future::pending().await;
+            }
+            finish_flag.set(true);
+            Ok(())
+        });
+        let operation = finish_signaling(
+            std::future::pending(),
+            legs,
+            Duration::from_millis(10),
+            &timeline,
+        );
+        assert!(!timeout(Duration::from_secs(1), operation).await.unwrap());
+        assert!(finished.get());
+        assert_eq!(timeline.entries().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_confirmed_leave_stays_confirmed_if_an_old_leg_times_out() {
+        let timeline = Timeline::new(false);
+        let clean = finish_signaling(
+            async { Ok(()) },
+            [std::future::pending()],
+            Duration::from_millis(10),
+            &timeline,
+        )
+        .await;
+        assert!(clean);
+        assert_eq!(timeline.entries().len(), 1);
     }
 }

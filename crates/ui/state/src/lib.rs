@@ -24,6 +24,7 @@ pub mod chat_settings_actions;
 pub mod connection_banner;
 pub mod data;
 pub mod default_reactions;
+pub mod followed_threads;
 pub mod delivery_options;
 pub mod demo;
 pub mod demo_meetings;

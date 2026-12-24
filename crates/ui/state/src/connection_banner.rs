@@ -291,6 +291,21 @@ impl AppState {
         if kind == BannerKind::Offline && self.live_retry.is_none() {
             banner.action = None;
         }
+        let (pending, failed) = self.outbox_counts;
+        if (pending > 0 || failed > 0)
+            && matches!(
+                kind,
+                BannerKind::Offline | BannerKind::Reconnecting | BannerKind::SignInLost
+            )
+        {
+            let counts = app_base::ui_locale::tr("auth.banner.unsent")
+                .replace("%{pending}", &pending.to_string())
+                .replace("%{failed}", &failed.to_string());
+            banner.detail = Some(match banner.detail {
+                Some(detail) => format!("{detail} · {counts}"),
+                None => counts,
+            });
+        }
         banner.leave = leave_label(kind, &self.orgs);
         Some(banner)
     }

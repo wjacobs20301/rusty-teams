@@ -309,8 +309,9 @@ impl Composer {
                     .map(|(column, text)| {
                         let cell = Cell::new(row, column);
                         let input = cx.new(|cx| {
-                            let mut state =
-                                TextareaState::new(window, cx).auto_grow(1, CELL_MAX_ROWS);
+                            let mut state = TextareaState::new(window, cx)
+                                .row_painter(crate::emoticons::paint_draft)
+                                .auto_grow(1, CELL_MAX_ROWS);
                             if text.contains(CUSTOM_EMOJI_MARK) {
                                 state.set_value(cell_content(table, cell), window, cx);
                                 state

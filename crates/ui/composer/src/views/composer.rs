@@ -346,6 +346,7 @@ impl Composer {
     pub fn new(app: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
+                .row_painter(crate::emoticons::paint_draft)
                 .auto_grow(MIN_ROWS, MAX_ROWS)
                 .submit_on_enter(true)
                 .placeholder(tr("composer.placeholder"))

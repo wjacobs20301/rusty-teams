@@ -121,7 +121,8 @@ pub const HEADER_DIVIDER: &str = "shell/islands/main/divider-header";
 pub const TIMELINE_TAG: &str = "shell/islands/main/timeline";
 pub const FEED_EDGE_TAG: &str = "shell/islands/main/timeline/divider-feed";
 const SENT_PREVIEWS_KEPT: usize = 16;
-const HOVER_LEAVE_GRACE: Duration = Duration::from_millis(250);
+// Allow a brief crossing between the bubble and its floating controls.
+const HOVER_LEAVE_GRACE: Duration = Duration::from_millis(75);
 const QUIET_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(5),
@@ -330,6 +331,8 @@ pub struct ConversationView {
     reply_root: Option<String>,
     reply_drafts: HashMap<String, Outgoing>,
     feed_stash: Option<FeedStash>,
+    pending_panel_jump: Option<(String, String)>,
+    thread_panel: Option<(String, Entity<Self>)>,
     feed_rows_seen: Rc<Cell<usize>>,
     feed_at_top: bool,
     last_channel_post_order: ChannelPostOrder,
@@ -1000,6 +1003,8 @@ impl ConversationView {
             reply_root: None,
             reply_drafts: HashMap::new(),
             feed_stash: None,
+            pending_panel_jump: None,
+            thread_panel: None,
             feed_rows_seen: Rc::new(Cell::new(usize::MAX)),
             feed_at_top: true,
             last_channel_post_order,
@@ -1155,6 +1160,7 @@ impl ConversationView {
                 }
             }
             AppEvent::Selection => {
+                self.close_thread_panel(cx);
                 self.reaction_details = None;
                 let (new_chat, selection) = {
                     let state = self.app.read(cx);
@@ -1253,6 +1259,8 @@ impl ConversationView {
                 let order_changed = order != self.last_channel_post_order;
                 self.last_channel_post_order = order;
                 if order_changed {
+                    self.close_thread_panel(cx);
+                    self.close_reply_editor(cx);
                     self.feed_stash = None;
                 }
                 if order_changed && self.in_feed() {
@@ -1961,6 +1969,16 @@ const HEADER_DIVIDER_HEIGHT: f32 = 20.;
 
 impl Render for ConversationView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((root, target)) = self.pending_panel_jump.take() {
+            if self.threaded_channel(cx) {
+                self.show_thread_panel(root, None, window, cx);
+                if let Some((_, panel)) = &self.thread_panel {
+                    panel.update(cx, |view, cx| view.reveal_thread_target(target, cx));
+                }
+            } else if let Some(id) = self.conversation_id() {
+                self.jump_to_post(&id, &root, Some(target), true, cx);
+            }
+        }
         let background = theme::surface();
         let mut root = v_flex()
             .when(!self.pinned, |root| {
@@ -1997,6 +2015,7 @@ impl Render for ConversationView {
                 .into_any_element();
         }
         let in_feed = self.in_feed();
+        let threaded = self.threaded_channel(cx);
         let newest_on_top = self.feed_newest_first(cx);
         let detached = self.is_detached();
         let rows_seen = self.feed_rows_seen.replace(usize::MAX);
@@ -2070,9 +2089,14 @@ impl Render for ConversationView {
                         render_message_row(message, index, actions, &env.app, cx)
                     }
                     Some(Row::Post(post)) => {
-                        let actions = env.post_actions(post, window, cx);
-                        let state = env.app.read(cx);
-                        render_post(post, index, actions, &state.directory, cx)
+                        let actions = env.post_actions(post, threaded, window, cx);
+                        if threaded {
+                            super::post_card::render_channel_message(
+                                post, index, actions, &env.app, cx,
+                            )
+                        } else {
+                            render_post(post, index, actions, &env.app.read(cx).directory, cx)
+                        }
                     }
                     Some(Row::Skeleton(skeleton)) => render_skeleton_row(skeleton, index, !comfy),
                     Some(Row::LoadOlder) => {
@@ -2266,7 +2290,11 @@ impl Render for ConversationView {
                 .justify_center()
                 .text_size(px(13.))
                 .text_color(theme::text_muted())
-                .child(tr("conversation.no_posts"))
+                .child(tr(if threaded {
+                    "new_chat.no_messages"
+                } else {
+                    "conversation.no_posts"
+                }))
                 .into_any_element()
         } else {
             scroller.into_any_element()
@@ -2276,6 +2304,7 @@ impl Render for ConversationView {
         let find_panel = self.find_panel.clone().filter(|_| !drafting);
         let find_overlays =
             self.header_width(window, cx) < FIND_PANEL_WIDTH + FIND_MIN_TIMELINE_WIDTH;
+        let thread_panel = self.render_thread_panel(window, cx);
         let timeline = self.right_press.clear_on_any_press(div());
         let content = v_flex()
             .relative()
@@ -2354,6 +2383,7 @@ impl Render for ConversationView {
                     .items_stretch()
                     .child(content)
                     .children(channel_details)
+                    .children(thread_panel)
                     .children(find_panel.map(|panel| {
                         div()
                             .h_full()
@@ -2609,7 +2639,9 @@ fn progress_bar() -> impl IntoElement {
                 .bg(theme::own_read())
                 .with_animation(
                     "sync-progress",
-                    Animation::new(PROGRESS_BAR_PERIOD).repeat(),
+                    Animation::new(PROGRESS_BAR_PERIOD)
+                        .repeat()
+                        .with_max_fps(30.),
                     |bar, delta| {
                         let travel = 1. + PROGRESS_BAR_WIDTH;
                         // The 0.3 phase keeps the bar on screen in the static reduce-motion frame (delta 0).
@@ -3047,6 +3079,8 @@ mod tests {
 
     #[gpui_kit::test]
     fn the_toolbar_outlives_a_short_leave_and_moves_at_once(cx: &mut TestAppContext) {
+        use std::time::Duration;
+
         cx.update(gpui_kit::init);
         let store = Arc::new(Store::open_in_memory().unwrap());
         crate::demo::seed(&store);
@@ -3067,18 +3101,24 @@ mod tests {
                 (this.hovered_message.clone(), this.toolbar_hovered.clone())
             })
         };
+        let visible = |cx: &mut TestAppContext, key: &str| {
+            cx.update(|cx| view.read(cx).toolbar_visible(key, cx))
+        };
         hover(cx, HoverSlot::Row, "a", true);
+        assert!(visible(cx, "a"));
         hover(cx, HoverSlot::Row, "a", false);
+        cx.executor().advance_clock(Duration::from_millis(40));
         assert_eq!(shown(cx).0.as_deref(), Some("a"));
         hover(cx, HoverSlot::Toolbar, "a", true);
         cx.executor().advance_clock(HOVER_LEAVE_GRACE * 2);
         assert_eq!(shown(cx), (Some("a".into()), Some("a".into())));
         hover(cx, HoverSlot::Toolbar, "a", false);
-        cx.executor().advance_clock(HOVER_LEAVE_GRACE * 2);
+        cx.executor().advance_clock(Duration::from_millis(100));
         assert_eq!(shown(cx), (None, None));
         hover(cx, HoverSlot::Row, "a", true);
         hover(cx, HoverSlot::Row, "a", false);
         hover(cx, HoverSlot::Row, "b", true);
+        assert!(visible(cx, "b"));
         assert_eq!(shown(cx).0.as_deref(), Some("b"));
         cx.executor().advance_clock(HOVER_LEAVE_GRACE * 2);
         assert_eq!(shown(cx).0.as_deref(), Some("b"));
@@ -3669,6 +3709,8 @@ mod tests {
                         ..Default::default()
                     },
                 );
+                state.channel_post_order =
+                    crate::chat_settings_actions::ChannelPostOrder::NewestFirst;
                 state.selection = Some(chat.selection.clone());
                 state
             });
@@ -3950,6 +3992,94 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn channel_layout_override_survives_reopen_and_can_be_reset(cx: &mut TestAppContext) {
+        use crate::chat_settings_actions::ChannelPostOrder;
+        let channel = "demo-channel-1-1";
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        crate::demo::seed(&store);
+        cx.update(|cx| {
+            let app = cx.new(|_| AppState::new(store.clone(), Mode::default()));
+            app.update(cx, |state, cx| {
+                state.set_channel_override(channel.into(), Some(ChannelPostOrder::NewestFirst), cx);
+            });
+            let other = cx.new(|_| AppState::new(store.clone(), Mode::default()));
+            other.update(cx, |state, cx| {
+                assert_eq!(
+                    state.channel_overrides.get(channel),
+                    Some(&ChannelPostOrder::NewestFirst)
+                );
+                assert_eq!(state.channel_post_order, ChannelPostOrder::Threads);
+                assert!(!state.channel_overrides.contains_key("demo-channel-1-2"));
+                state.set_channel_override(channel.into(), None, cx);
+            });
+            let reopened = AppState::new(store, Mode::default());
+            assert!(reopened.channel_overrides.is_empty());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn threaded_channel_has_independent_composers_and_reply_targets(cx: &mut TestAppContext) {
+        use store::OutboxTarget;
+        cx.update(gpui_kit::init);
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        crate::demo::seed(&store);
+        let (handle, view) = cx.update(|cx| {
+            let app = cx.new(|_| {
+                let mut state = AppState::new(store, Mode::default());
+                state.selection = Some(Selection::Channel("demo-channel-1-1".into()));
+                state
+            });
+            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                cx.new(|cx| ConversationView::new(app, window, cx))
+            })
+            .unwrap()
+        });
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            view.update(cx, |view, cx| {
+                assert!(view.threaded_channel(cx));
+                view.composer
+                    .update(cx, |editor, cx| editor.set_text("main draft", window, cx));
+                view.open_reply_editor("meet-1".into(), None, window, cx);
+            });
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            view.update(cx, |view, cx| {
+                assert_eq!(view.outbox_route(None), (OutboxTarget::Post, None));
+                assert_eq!(view.open_thread_root().as_deref(), Some("meet-1"));
+                let channel = "demo-channel-1-1";
+                view.app.update(cx, |s, cx| {
+                    s.set_thread_follow(channel, "meet-1", true, cx);
+                    assert!(s.follows_thread(channel, "meet-1"));
+                    assert_eq!(s.unread_threads(), 0);
+                    s.set_thread_follow(channel, "meet-1", false, cx);
+                    assert!(!s.follows_thread(channel, "meet-1"));
+                });
+                let panel = view.thread_panel.as_ref().unwrap().1.read(cx);
+                assert_eq!(
+                    panel.outbox_route(None),
+                    (OutboxTarget::Thread, Some("meet-1".into()))
+                );
+                assert!(
+                    panel
+                        .rows
+                        .borrow()
+                        .iter()
+                        .any(|row| row.key() == "meet-1-r1")
+                );
+                assert!(panel.composer.read(cx).is_empty(cx));
+                assert!(view.on_escape(window, cx));
+                assert!(view.thread_panel.is_none());
+                assert!(!view.composer.read(cx).is_empty(cx));
+            });
+        })
+        .unwrap();
+    }
+
+    #[gpui_kit::test]
     fn a_short_newest_first_feed_does_not_follow_older_pages(cx: &mut TestAppContext) {
         cx.update(gpui_kit::init);
         let store = Arc::new(Store::open_in_memory().unwrap());
@@ -3978,6 +4108,8 @@ mod tests {
         let (handle, view) = cx.update(|cx| {
             let app = cx.new(|_| {
                 let mut state = AppState::new(store, Mode::default());
+                state.channel_post_order =
+                    crate::chat_settings_actions::ChannelPostOrder::NewestFirst;
                 state.selection = Some(Selection::Channel(channel.into()));
                 state
             });
@@ -4052,6 +4184,8 @@ mod tests {
         let (view, app) = cx.update(|cx| {
             let app = cx.new(|_| {
                 let mut state = AppState::new(store, Mode::default());
+                state.channel_post_order =
+                    crate::chat_settings_actions::ChannelPostOrder::NewestFirst;
                 state.selection = Some(Selection::Channel(channel_id.clone()));
                 state
             });
@@ -4064,7 +4198,7 @@ mod tests {
         });
         cx.run_until_parked();
 
-        // Default: newest activity first, loader at the bottom.
+        // Newest activity first, loader at the bottom.
         let (first_key_newest, last_post_key_newest) = cx.update(|cx| {
             let rows = view.read(cx).rows.borrow();
             assert!(matches!(rows.last(), Some(Row::LoadOlder)));

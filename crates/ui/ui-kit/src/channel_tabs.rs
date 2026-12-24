@@ -71,9 +71,12 @@ pub fn header_title_width(title: &str) -> f32 {
 }
 
 pub fn visible_tab_count(tabs: &[ChannelTabRecord], available_width: f32) -> usize {
-    let fixed = label_width(&tr("conversation.tab.posts"), false)
-        + TAB_GAP
-        + label_width(&tr("conversation.tab.shared"), false);
+    visible_with_label(tabs, available_width, &tr("conversation.tab.posts"))
+}
+
+fn visible_with_label(tabs: &[ChannelTabRecord], available_width: f32, label: &str) -> usize {
+    let fixed =
+        label_width(label, false) + TAB_GAP + label_width(&tr("conversation.tab.shared"), false);
     let widths: Vec<f32> = tabs
         .iter()
         .map(|tab| TAB_GAP + label_width(&tab.name, true))
@@ -167,12 +170,13 @@ pub fn render_tab_bar(
     pane: ChannelPane,
     available_width: f32,
     actions: &TabBarActions,
+    label: &str,
 ) -> AnyElement {
-    let visible = visible_tab_count(tabs, available_width);
+    let visible = visible_with_label(tabs, available_width, label);
     let select = actions.select.clone();
     let posts = tab_label(
         "channel-tab-posts".into(),
-        &tr("conversation.tab.posts"),
+        label,
         pane == ChannelPane::Posts,
         false,
         {

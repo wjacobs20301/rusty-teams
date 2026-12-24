@@ -280,6 +280,9 @@ settings:
     schedule_error: "تعذّر حفظ الإيقاف الأسبوعي."
     turn_off_all: "إيقاف كل الإشعارات"
     turn_off_all_detail: "لا بطاقات إشعار ولا إشعارات سطح مكتب ولا أصوات ولا رنين ولا تذكيرات اجتماعات ولا وميض في شريط المهام. تبقى شارات الرسائل غير المقروءة"
+    system_notifications: استخدام إشعارات النظام للرسائل
+    system_notifications_detail: اسمح بالإشعارات في إعدادات النظام ثم أرسل اختبارًا أدناه.
+    unread_badge: إظهار عدد الرسائل غير المقروءة على أيقونة التطبيق
     flash_taskbar: "وميض شريط المهام عند وصول الإشعارات"
     flash_taskbar_detail: "عند الرسائل الجديدة، حتى تفتح النافذة"
     play_sounds: شغّل أصواتاً مع الإشعارات
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "عند التعطيل: \"رسالة جديدة\" فقط"
     team_mentions: "الإشارات للفريق @"
   appearance:
+    motion: "تقليل الحركة"
+    motion_detail: "الحد من الرسوم المتحركة حتى عند تفعيلها في النظام."
+    presets: "إعدادات المظهر المسبقة"
+    presets_detail: "تطبيق الألوان والخط وأيقونة متناسقة مع الاحتفاظ بالنسق والتكبير."
+    app_icon: أيقونة التطبيق
+    app_icon_detail: اتبع نظام الألوان أو اختر أيقونة ثابتة.
+    app_icon_auto: تلقائي
+    app_icon_blue: أزرق
     color_scheme: مخطط الألوان
     color_scheme_detail: الألوان المستخدمة لـ Rusty Teams
     color_scheme_detail_custom: "الألوان المستخدمة لـ Rusty Teams. أضف ألوانك الخاصة كملفات .toml في %{path}"
@@ -340,15 +351,19 @@ settings:
       detail: "أسابيع التقويم والأشهر ومحددات التاريخ تبدأ في هذا اليوم"
       auto: "تلقائي (%{day})"
   chats:
+    channel_default: "افتراضي التطبيق"
+    channel_override: "تخطيطي لهذه القناة"
+    channel_threads: "سلاسل المحادثات"
     customize_view: "تخصيص العرض"
     viewing_chats_channels: "عرض الدردشات والقنوات"
     viewing_chats_channels_detail: "اختر كيف تظهر الدردشات والفرق والقنوات في الشريط الجانبي."
     combined: "مدمج"
     separate: "منفصل"
-    channel_newest_first: "أحدث النشاط أولاً"
+    channel_post_order: "ترتيب المنشورات"
+    channel_newest_first: "الأحدث أولاً"
     channel_oldest_first: "الأقدم أولاً"
-    channel_posts: "منشورات القناة"
-    channel_posts_detail: "ترتيب المنشورات في خلاصة منشورات القناة"
+    channel_posts: "تخطيط القنوات"
+    channel_posts_detail: "على هذا الجهاز، تظهر الرسائل الجديدة في الأسفل والردود على الجانب."
     density: كثافة الرسائل
     read_receipts: "إيصالات القراءة"
     message_actions: عرض إجراءات الرسالة عند النقر بزر الماوس الأيمن
@@ -516,6 +531,17 @@ tray:
   notifications: الإشعارات
   mute_sound: كتم الصوت
 notify:
+  delivery_app: "تظهر الرسائل في لافتات داخل التطبيق."
+  delivery_system: "تم اختيار إشعارات النظام. أرسل اختبارًا للتحقق."
+  delivery_off: "الإشعارات متوقفة. يتجاوز الاختبار قواعد الرسائل."
+  delivery_bundle: "افتح تطبيق Rusty Teams.app المثبت لاستخدام إشعارات النظام."
+  delivery_denied: "الإشعارات محظورة. اسمح بها لتطبيق Rusty Teams في إعدادات النظام ← الإشعارات."
+  delivery_accepted: "قبل macOS الإشعار. قد يخفي التركيز اللافتات."
+  delivery_error: "تعذر قبول الإشعار في macOS. تحقق من إعدادات النظام ← الإشعارات."
+  badge_test: "شارة أيقونة التطبيق"
+  badge_button: "اختبار الشارة"
+  badge_running: "اختبار لأربع ثوانٍ…"
+  badge_detail: "يظهر الرقم 1 لأربع ثوانٍ على الأنظمة المدعومة دون تغيير الرسائل غير المقروءة."
   mark_read: تحديد كمقروء
   reply: رد
   decline: رفض
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: "تعذر الوصول إلى Teams، جارٍ المحاولة مرة أخرى"
     personal_account_unsupported: لا يتم دعم حسابات Microsoft الشخصية بعد. سجّل الدخول بحساب عمل أو مدرسة. يفحص التطبيق مرة أخرى كل دقيقة.
   banner:
+    unsent: "قيد الانتظار %{pending} · للمراجعة %{failed}"
     connecting: جارٍ الاتصال...
     reconnecting: جارٍ إعادة الاتصال...
     offline: حدث خطأ أثناء الاتصال بـ Teams. أعد الاتصال لمواصلة المحادثة.
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "إظهار في المجلد"
   failed: "فشل الحفظ: %{reason}"
 status_menu:
+  open_second: "فتح الملف الشخصي الثاني"
+  open_default: "فتح الملف الشخصي الافتراضي"
   guest_org: "%{name} (ضيف)"
   org_sign_in: حدثت مشكلة مع هذه المنظمة. بدّل لمعرفة المزيد.
   org_live_blocked: لا إشعارات من هذه المنظمة. شبكة منظمتك تحجبها. بدّل لرؤية الرسائل الجديدة.
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: محادثات الاجتماعات
     muted: مكتوم
   quick_view:
+    threads: "سلاسل الرسائل المتابَعة"
+    threads_empty: "تابع سلسلة رسائل في قناة لمشاهدة الردود هنا."
+    caught_up: "لا توجد سلاسل غير مقروءة."
+    unread_only: "غير المقروءة فقط"
+    show_all: "عرض الكل"
+    follow: "متابعة"
+    unfollow: "إلغاء المتابعة"
     mentions: الإشارات
     drafts: المسودات
     saved: المحفوظات
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "اليوم %{time}"
   outbox:
+    check_delivery: "التسليم غير مؤكد. تحقق من المحادثة قبل إعادة المحاولة."
     unreadable: "تعذر قراءة الرسالة المحفوظة"
   org:
     not_saved: "لم يتم حفظ %{file}"

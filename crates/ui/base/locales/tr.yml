@@ -280,6 +280,9 @@ settings:
     schedule_error: "Haftalık duraklatma kaydedilemedi."
     turn_off_all: Tüm bildirimleri kapat
     turn_off_all_detail: "Açılır bildirim, masaüstü bildirimi, ses, zil, toplantı hatırlatıcısı ve görev çubuğu yanıp sönmesi olmaz. Okunmamış rozetleri kalır"
+    system_notifications: Mesajlar için sistem bildirimlerini kullan
+    system_notifications_detail: Sistem ayarlarında bildirimlere izin verin ve aşağıdan bir test gönderin.
+    unread_badge: Uygulama simgesinde okunmamış mesaj sayısını göster
     flash_taskbar: Bildirim geldiğinde görev çubuğunu yanıp söndür
     flash_taskbar_detail: Yeni iletilerde, pencereyi açana kadar
     play_sounds: Bildirimlerle birlikte ses çal
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "Kapalı: yalnızca \"Yeni ileti\""
     team_mentions: Ekip @bahsetmeleri
   appearance:
+    motion: "Hareketi azalt"
+    motion_detail: "Sistem animasyonları açıkken de animasyonları sınırla."
+    presets: "Görünüm ön ayarları"
+    presets_detail: "Renkleri, yazı tipini ve uyumlu simgeyi uygula. Tema ve yakınlaştırmayı koru."
+    app_icon: Uygulama simgesi
+    app_icon_detail: Renk düzenini izleyin veya sabit bir simge seçin.
+    app_icon_auto: Otomatik
+    app_icon_blue: Mavi
     color_scheme: Renk şeması
     color_scheme_detail: Rusty Teams için kullanılacak renkler
     color_scheme_detail_custom: "Rusty Teams için kullanılacak renkler. Kendi şemalarınızı %{path} içine .toml dosyaları olarak ekleyin"
@@ -340,15 +351,19 @@ settings:
       detail: Takvim haftaları, aylar ve tarih seçiciler bu günle başlar
       auto: Otomatik (%{day})
   chats:
+    channel_default: "Uygulama varsayılanı"
+    channel_override: "Bu kanal için düzenim"
+    channel_threads: "İleti dizileri"
     customize_view: "Görünümü özelleştir"
     viewing_chats_channels: "Sohbetleri ve kanalları görüntüleme"
     viewing_chats_channels_detail: "Sohbetlerin, ekiplerin ve kanalların kenar çubuğunda nasıl görüneceğini seçin."
     combined: "Birleşik"
     separate: "Ayrı"
-    channel_newest_first: Önce en yeni etkinlik
-    channel_oldest_first: Önce en eski
-    channel_posts: Kanal gönderileri
-    channel_posts_detail: Bir kanalın Gönderiler akışındaki gönderilerin sırası
+    channel_post_order: "Gönderi sırası"
+    channel_newest_first: "En yeni"
+    channel_oldest_first: "En eski"
+    channel_posts: "Kanal düzeni"
+    channel_posts_detail: "Bu cihazda ileti dizileri yeni mesajları altta, yanıtları sağda gösterir."
     density: İleti yoğunluğu
     read_receipts: Okundu bilgileri
     message_actions: İleti eylemlerini sağ tıklamada göster
@@ -516,6 +531,17 @@ tray:
   notifications: Bildirimler
   mute_sound: Sesi kapat
 notify:
+  delivery_app: "Uygulama içi bildirimler."
+  delivery_system: "Sistem bildirimleri seçildi. Test gönderin."
+  delivery_off: "Bildirimler kapalı. Test, ileti kurallarını atlar."
+  delivery_bundle: "Sistem bildirimleri için yüklü Rusty Teams.app uygulamasını açın."
+  delivery_denied: "Bildirimler engellendi. Sistem Ayarları → Bildirimler bölümünde Rusty Teams’e izin verin."
+  delivery_accepted: "macOS bildirimi kabul etti. Odak, bildirimleri gizleyebilir."
+  delivery_error: "macOS bildirimi kabul etmedi. Sistem Ayarları → Bildirimler bölümünü kontrol edin."
+  badge_test: "Uygulama simgesi rozeti"
+  badge_button: "Rozeti dene"
+  badge_running: "Dört saniyelik test…"
+  badge_detail: "Desteklenen sistemlerde okunmamış iletileri değiştirmeden dört saniye boyunca 1 gösterir."
   mark_read: Okundu olarak işaretle
   reply: Yanıtla
   decline: Reddet
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: Teams'e ulaşılamıyor, yeniden deneniyor
     personal_account_unsupported: Kişisel Microsoft hesapları henüz desteklenmiyor. İş veya okul hesabıyla oturum açın. Uygulama dakikada bir yeniden kontrol eder.
   banner:
+    unsent: "%{pending} bekliyor · %{failed} incelenecek"
     connecting: Bağlanılıyor...
     reconnecting: Yeniden bağlanılıyor...
     offline: Teams'e bağlanırken bir sorun oluştu. Konuşmaya devam etmek için yeniden bağlanın.
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "Klasörde göster"
   failed: "Kaydetme başarısız: %{reason}"
 status_menu:
+  open_second: "İkinci profili aç"
+  open_default: "Varsayılan profili aç"
   guest_org: "%{name} (Konuk)"
   org_sign_in: "Bu kuruluşla ilgili bir sorun oluştu. Ayrıntılar için bu kuruluşa geçin."
   org_live_blocked: Bu kuruluştan bildirim yok. Kuruluşunuzun ağı bunları engelliyor. Yeni iletileri görmek için geçiş yapın.
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: Toplantı sohbetleri
     muted: Sessize alınanlar
   quick_view:
+    threads: "Takip edilen konular"
+    threads_empty: "Yanıtları burada görmek için bir kanal konusunu takip edin."
+    caught_up: "Okunmamış konu yok."
+    unread_only: "Okunmamışlar"
+    show_all: "Tümünü göster"
+    follow: "Takip et"
+    unfollow: "Takibi bırak"
     mentions: Bahsetmeler
     drafts: Taslaklar
     saved: Kaydedilenler
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: Bugün %{time}
   outbox:
+    check_delivery: "Teslimat belirsiz. Yeniden denemeden önce konuşmayı kontrol edin."
     unreadable: Kaydedilen ileti okunamadı
   org:
     not_saved: "%{file} kaydedilmedi"

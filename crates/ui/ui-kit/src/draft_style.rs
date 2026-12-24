@@ -203,8 +203,16 @@ pub fn emoji_fonts(text: &str) -> Vec<TextDecoration> {
     }
     runs.into_iter()
         .map(|range| {
-            TextDecoration::new(range, HighlightStyle::default())
-                .with_font_family(theme::EMOJI_FONT_FAMILY)
+            // Shape the original grapheme for caret and selection geometry. The
+            // row painter draws its picture or the fallback glyph in that space.
+            TextDecoration::new(
+                range,
+                HighlightStyle {
+                    color: Some(transparent_black()),
+                    ..Default::default()
+                },
+            )
+            .with_font_family(theme::EMOJI_FONT_FAMILY)
         })
         .collect()
 }
@@ -361,6 +369,18 @@ mod tests {
                 ("x 😅 2️⃣", "Mono"),
             ]
         );
+    }
+
+    #[test]
+    fn draft_emoji_reserve_their_text_ranges_without_painting_under_the_picture() {
+        let text = "a👍🏽❤️b👨‍👩‍👧!";
+        let runs = emoji_fonts(text);
+        let covered: Vec<_> = runs.iter().map(|run| &text[run.range.clone()]).collect();
+        assert_eq!(covered, ["👍🏽❤️", "👨‍👩‍👧"]);
+        for run in runs {
+            assert_eq!(run.style.color, Some(gpui_kit::transparent_black()));
+            assert_eq!(run.font_family.as_deref(), Some(EMOJI_FONT_FAMILY));
+        }
     }
 
     #[test]

@@ -34,6 +34,7 @@ impl ConversationView {
         else {
             return;
         };
+        self.close_thread_panel(cx);
         self.channel_details_open = false;
         self.close_copilot();
         if let Some(panel) = &self.find_panel {
@@ -281,29 +282,32 @@ impl ConversationView {
             .px(px(HEADER_PADDING))
             .gap(px(HEADER_GAP))
             .items_center();
-        if matches!(current.mode, ViewMode::Thread(_)) {
-            header = header.child(
-                h_flex()
-                    .id("back-to-channel")
-                    .flex_none()
-                    .gap(px(2.))
-                    .pl(px(4.))
-                    .pr(px(8.))
-                    .py(px(4.))
-                    .items_center()
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::accent_text())
-                    .hover(|button| button.bg(theme::row_hover()))
-                    .on_click(cx.listener(|this, _, _, cx| this.back_to_threads(cx)))
-                    .child(icon(IconName::ChevronLeft, 16., theme::accent_text()))
-                    .child(tr("conversation.header.back_to_channel")),
-            );
+        if let ViewMode::Thread(root) = &current.mode {
+            header = header
+                .child(
+                    h_flex()
+                        .id("back-to-channel")
+                        .flex_none()
+                        .gap(px(2.))
+                        .pl(px(4.))
+                        .pr(px(8.))
+                        .py(px(4.))
+                        .items_center()
+                        .rounded(px(6.))
+                        .cursor_pointer()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme::accent_text())
+                        .hover(|button| button.bg(theme::row_hover()))
+                        .on_click(cx.listener(|this, _, _, cx| this.back_to_threads(cx)))
+                        .child(icon(IconName::ChevronLeft, 16., theme::accent_text()))
+                        .child(tr("conversation.header.back_to_channel")),
+                )
+                .child(self.follow_button(root, cx));
         }
         let channel_note = match current.mode {
             ViewMode::Flat => None,
+            ViewMode::ThreadList if self.threaded_channel(cx) => Some(tr("conversation.tab.chat")),
             ViewMode::ThreadList => Some(tr("conversation.tab.posts")),
             ViewMode::Thread(_) => Some(tr("conversation.header.conversation")),
         };

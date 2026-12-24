@@ -262,7 +262,9 @@ fn presence_spinner(ring: Hsla, outer: f32) -> Div {
     let spinner = icon(IconName::Loader, outer - PRESENCE_RING, theme::text_muted())
         .with_animation(
             "presence-spinner",
-            Animation::new(PRESENCE_SPIN_PERIOD).repeat(),
+            Animation::new(PRESENCE_SPIN_PERIOD)
+                .repeat()
+                .with_max_fps(24.),
             |icon, delta| icon.transform(Transformation::rotate(percentage(delta))),
         );
     corner_badge(Corner::BottomRight, 2.)

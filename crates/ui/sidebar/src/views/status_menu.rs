@@ -461,6 +461,7 @@ fn settings_more_menu(
     let zoom_app = app.clone();
     let ring_app = app.clone();
     let switch_account_app = app.clone();
+    let profile_app = app.clone();
     let demo = app.read(cx).mode.demo;
     let popup = popup
         .min_w(px(MENU_WIDTH))
@@ -523,7 +524,45 @@ fn settings_more_menu(
     let popup = if demo {
         popup
     } else {
-        popup.separator().item(
+        let default = app.read(cx).account.name().is_none();
+        let popup = popup
+            .separator()
+            .when(!app.read(cx).mode.read_only, |menu| {
+                menu.item(
+                    PopupMenuItem::new(tr(if default {
+                        "status_menu.open_second"
+                    } else {
+                        "status_menu.open_default"
+                    }))
+                    .on_click(move |_, _, cx| {
+                        // Use the existing single-instance routing for an isolated profile.
+                        // Never pass the originating account's database, browser or sign-in flags.
+                        let started = std::env::current_exe().and_then(|exe| {
+                            let mut command = std::process::Command::new(exe);
+                            if default {
+                                command.args([store::account::ACCOUNT_FLAG, "secondary"]);
+                            }
+                            command.spawn()
+                        });
+                        match started {
+                            Ok(mut child) => {
+                                std::thread::spawn(move || {
+                                    let _ = child.wait();
+                                });
+                            }
+                            Err(error) => profile_app.update(cx, |s, cx| {
+                                s.raise_notice(
+                                    tr("notice.generic_detail")
+                                        .replace("%{detail}", &error.to_string()),
+                                    None,
+                                    cx,
+                                )
+                            }),
+                        }
+                    }),
+                )
+            });
+        popup.item(
             PopupMenuItem::new(tr("status_menu.switch_account"))
                 .icon(menu_icon(IconName::LogOut).text_color(theme::red_soft()))
                 .on_click(move |_, _, cx| {

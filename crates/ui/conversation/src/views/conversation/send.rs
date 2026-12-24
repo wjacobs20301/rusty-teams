@@ -127,7 +127,9 @@ impl ConversationView {
                 .reply_to_id
                 .clone()
                 .unwrap_or_else(|| record.message_id.clone());
-            self.open_reply_editor(root_id, Some(preview), window, cx);
+            // The thread already includes its root. Only quote a nested reply.
+            let quote = (!self.threaded_channel(cx) || root_id != message_id).then_some(preview);
+            self.open_reply_editor(root_id, quote, window, cx);
             return;
         }
         self.composer.update(cx, |composer, cx| {
@@ -148,9 +150,7 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) {
         let composer = if self.in_feed() {
-            self.reply_composer
-                .clone()
-                .filter(|_| self.reply_root.is_some())
+            self.active_reply_composer(cx)
         } else {
             Some(self.composer.clone())
         };
@@ -444,12 +444,15 @@ impl ConversationView {
         self.notice = Some(message.to_owned());
         if let (Some(root_id), true) = (reply_root, self.in_feed()) {
             self.open_reply_editor(root_id.to_owned(), outgoing.reply.clone(), window, cx);
-            if let Some(composer) = self.reply_composer.clone() {
+            if let Some(composer) = self.active_reply_composer(cx) {
                 composer.update(cx, |composer, cx| composer.restore(outgoing, window, cx));
             }
         } else {
-            self.show_main_composer(cx);
-            self.restore_subject(outgoing.subject.as_deref(), window, cx);
+            if !self.threaded_channel(cx) || outgoing.subject.is_some() || outgoing.banner.is_some()
+            {
+                self.show_main_composer(cx);
+                self.restore_subject(outgoing.subject.as_deref(), window, cx);
+            }
             self.composer
                 .update(cx, |composer, cx| composer.restore(outgoing, window, cx));
         }

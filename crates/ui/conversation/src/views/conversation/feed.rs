@@ -49,7 +49,21 @@ impl ConversationView {
     }
 
     pub(super) fn channel_post_order(&self, cx: &App) -> ChannelPostOrder {
-        self.app.read(cx).channel_post_order
+        let state = self.app.read(cx);
+        if let Some(crate::app_state::Selection::Channel(id)) =
+            self.current.as_ref().map(|c| &c.selection)
+        {
+            return state
+                .channel_overrides
+                .get(id)
+                .copied()
+                .unwrap_or(state.channel_post_order);
+        }
+        state.channel_post_order
+    }
+
+    pub(super) fn threaded_channel(&self, cx: &App) -> bool {
+        self.in_feed() && self.channel_post_order(cx) == ChannelPostOrder::Threads
     }
 
     pub(super) fn feed_newest_first(&self, cx: &App) -> bool {
@@ -210,6 +224,10 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.threaded_channel(cx) && self.pane == ChannelPane::Posts {
+            self.show_thread_panel(root_id, quote, window, cx);
+            return;
+        }
         let composer = self.reply_composer(window, cx);
         let previous = self.reply_root.replace(root_id.clone());
         let changed = previous.as_deref() != Some(root_id.as_str());
@@ -324,6 +342,18 @@ impl ConversationView {
         let proposal_card = self
             .render_proposal_card(false, window, cx)
             .map(|card| div().w_full().pt(px(FEED_CARD_TOP)).child(card));
+        if !self.new_post_open && self.threaded_channel(cx) {
+            return Some(
+                v_flex()
+                    .debug_selector(|| "channel/threaded-composer".into())
+                    .w_full()
+                    .flex_none()
+                    .pt(px(8.))
+                    .children(proposal_card)
+                    .child(self.composer.clone())
+                    .into_any_element(),
+            );
+        }
         if !self.new_post_open {
             let view = cx.entity().downgrade();
             let announce_view = view.clone();
@@ -386,6 +416,14 @@ impl ConversationView {
     }
 
     pub(super) fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.thread_panel.is_some()
+            && self.threaded_channel(cx)
+            && self.pane == ChannelPane::Posts
+        {
+            self.close_thread_panel(cx);
+            self.focus_composer(window, cx);
+            return true;
+        }
         if self.close_new_folder(cx) {
             return true;
         }
@@ -409,10 +447,148 @@ impl ConversationView {
         false
     }
 
+    pub(super) fn active_reply_composer(&self, cx: &App) -> Option<Entity<Composer>> {
+        if let Some((_, panel)) = &self.thread_panel {
+            return Some(panel.read(cx).composer.clone());
+        }
+        self.reply_composer
+            .clone()
+            .filter(|_| self.reply_root.is_some())
+    }
+
+    pub(super) fn close_thread_panel(&mut self, cx: &mut Context<Self>) {
+        if let Some((_, panel)) = self.thread_panel.take() {
+            panel.update(cx, |view, cx| {
+                view.stop_typing(cx);
+                view.composer
+                    .update(cx, |composer, cx| composer.save_draft_now(cx));
+            });
+            cx.notify();
+        }
+    }
+
+    // The pinned conversation already scopes reads, draft storage and sends to one root.
+    pub(super) fn show_thread_panel(
+        &mut self,
+        root: String,
+        quote: Option<ReplyPreview>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(selection) = self
+            .current
+            .as_ref()
+            .map(|current| current.selection.clone())
+        else {
+            return;
+        };
+        self.app.update(cx, |s, cx| {
+            s.read_followed_thread(selection.conversation_id(), &root, cx)
+        });
+        self.channel_details_open = false;
+        self.find_panel = None;
+        self.find_subscription = None;
+        if self.thread_panel.as_ref().is_none_or(|(id, _)| id != &root) {
+            self.close_thread_panel(cx);
+            let app = self.app.clone();
+            self.thread_panel = Some((
+                root.clone(),
+                cx.new(|cx| Self::build(app, Some(selection), Some(root), window, cx)),
+            ));
+        }
+        if let Some((_, panel)) = &self.thread_panel {
+            panel.read(cx).composer.clone().update(cx, |composer, cx| {
+                composer.set_placeholder(&tr("composer.reply_in_thread"), window, cx);
+                if quote.is_some() {
+                    composer.set_reply(quote, cx);
+                }
+                composer.focus(window, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    pub(super) fn follow_button(&self, root: &str, cx: &Context<Self>) -> Button {
+        let root = root.to_owned();
+        let following = self
+            .conversation_id()
+            .is_some_and(|channel| self.app.read(cx).follows_thread(&channel, &root));
+        Button::new("follow-thread")
+            .ghost()
+            .compact()
+            .label(tr(if following {
+                "sidebar.quick_view.unfollow"
+            } else {
+                "sidebar.quick_view.follow"
+            }))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                if let Some(channel) = view.conversation_id() {
+                    view.app.update(cx, |s, cx| {
+                        s.set_thread_follow(&channel, &root, !following, cx)
+                    });
+                    cx.notify();
+                }
+            }))
+    }
+
+    pub(super) fn render_thread_panel(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let (root, panel) = self.thread_panel.as_ref()?;
+        if !self.threaded_channel(cx) || self.pane != ChannelPane::Posts {
+            return None;
+        }
+        let overlay = self.header_width(window, cx) < 800.;
+        let mut column = v_flex()
+            .debug_selector(|| "channel/thread-panel".into())
+            .h_full()
+            .w(px(400.))
+            .max_w_full()
+            .flex_none()
+            .bg(crate::theme::background())
+            .border_l_1()
+            .border_color(crate::theme::row_hover());
+        if overlay {
+            column = column.absolute().right_0().top_0().bottom_0().occlude();
+        }
+        Some(
+            column
+                .child(
+                    h_flex()
+                        .w_full()
+                        .px_3()
+                        .py_2()
+                        .items_center()
+                        .justify_between()
+                        .child(tr("composer.reply_in_thread"))
+                        .child(self.follow_button(root, cx))
+                        .child(
+                            Button::new("close-channel-thread")
+                                .ghost()
+                                .compact()
+                                .icon(gpui_kit::assets::IconName::X)
+                                .tooltip(tr("common.close"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.close_thread_panel(cx);
+                                    this.focus_composer(window, cx);
+                                })),
+                        ),
+                )
+                .child(div().flex_1().min_h_0().w_full().child(panel.clone()))
+                .into_any_element(),
+        )
+    }
+
     pub(super) fn enter_thread_mode(&mut self, root_id: String, cx: &mut Context<Self>) {
+        self.close_thread_panel(cx);
         let Some(current) = self.current.as_mut() else {
             return;
         };
+        self.app.update(cx, |s, cx| {
+            s.read_followed_thread(current.selection.conversation_id(), &root_id, cx)
+        });
         if current.mode == ViewMode::ThreadList {
             let stash = FeedStash {
                 scroller: self.scroller.clone(),
@@ -451,6 +627,10 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.threaded_channel(cx) {
+            self.show_thread_panel(root_id, None, window, cx);
+            return;
+        }
         self.stop_typing(cx);
         self.stop_reply_typing(cx);
         self.enter_thread_mode(root_id.clone(), cx);
@@ -465,7 +645,8 @@ impl ConversationView {
     pub fn open_thread_root(&self) -> Option<String> {
         match &self.current.as_ref()?.mode {
             ViewMode::Thread(root_id) => Some(root_id.clone()),
-            ViewMode::Flat | ViewMode::ThreadList => None,
+            ViewMode::ThreadList => self.thread_panel.as_ref().map(|(root, _)| root.clone()),
+            ViewMode::Flat => None,
         }
     }
 
@@ -594,6 +775,8 @@ mod tests {
             let app = cx.new(|_| {
                 let mut state = AppState::new(store.clone(), Default::default());
                 state.selection = Some(Selection::Channel(channel.into()));
+                state.channel_post_order =
+                    crate::chat_settings_actions::ChannelPostOrder::OldestFirst;
                 state
             });
             let shared = app.clone();

@@ -88,6 +88,8 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             tr("settings.notifications.urgent_sound"),
             tr("settings.notifications.position"),
             tr("settings.notifications.turn_off_all"),
+            tr("settings.notifications.system_notifications"),
+            tr("settings.notifications.unread_badge"),
             tr("settings.notifications.flash_taskbar"),
             tr("settings.notifications.hide_in_calls"),
             tr("settings.notifications.send_test"),
@@ -100,6 +102,7 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             tr("settings.appearance.theme"),
             tr("settings.appearance.font"),
             tr("settings.appearance.color_scheme"),
+            tr("settings.appearance.app_icon"),
         ],
         SettingsSection::Chats => vec![
             tr("settings.chats.viewing_chats_channels"),
@@ -108,6 +111,9 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             tr("settings.chats.customize_view"),
             tr("settings.chats.density"),
             tr("settings.chats.channel_posts"),
+            tr("settings.chats.channel_posts_detail"),
+            tr("settings.chats.channel_threads"),
+            tr("settings.chats.channel_post_order"),
             tr("settings.chats.read_receipts"),
             tr("settings.chats.message_actions"),
             tr("sidebar.show_message_previews"),
@@ -458,6 +464,8 @@ mod tests {
         assert!(matches(SettingsSection::General, "translation"));
         assert!(matches(SettingsSection::Notifications, "@mentions"));
         assert!(matches(SettingsSection::Chats, "channel posts"));
+        assert!(matches(SettingsSection::Chats, "channel layout"));
+        assert!(matches(SettingsSection::Chats, "threads"));
         assert!(matches(SettingsSection::Devices, "auto framing"));
         assert!(matches(SettingsSection::Mcp, "transcripts"));
         assert!(matches(SettingsSection::Mcp, "conversation access"));
@@ -500,6 +508,8 @@ mod tests {
                 "settings.notifications.urgent_sound",
                 "settings.notifications.position",
                 "settings.notifications.turn_off_all",
+                "settings.notifications.system_notifications",
+                "settings.notifications.unread_badge",
                 "settings.notifications.flash_taskbar",
                 "settings.notifications.hide_in_calls",
                 "settings.notifications.send_test",
@@ -508,10 +518,14 @@ mod tests {
                 "settings.appearance.language.title",
                 "settings.appearance.theme",
                 "settings.appearance.color_scheme",
+                "settings.appearance.app_icon",
             ],
             SettingsSection::Chats => &[
                 "settings.chats.density",
                 "settings.chats.channel_posts",
+                "settings.chats.channel_posts_detail",
+                "settings.chats.channel_threads",
+                "settings.chats.channel_post_order",
                 "settings.chats.read_receipts",
                 "settings.chats.message_actions",
                 "sidebar.show_message_previews",

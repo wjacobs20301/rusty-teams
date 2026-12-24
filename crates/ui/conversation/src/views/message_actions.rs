@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::GlobalState;
@@ -15,7 +16,7 @@ use gpui_kit::*;
 use super::reaction_picker::{DoneHandler, Offer, PickHandler, ReactionPicker};
 use super::toolbar_placement::{HoverChange, TOOLBAR_HEIGHT, toolbar_slot};
 use super::widgets::{icon, symbol};
-use crate::emoticons::emoji_presentation;
+use crate::emoticons::picture;
 use crate::forward_selection::{forward_label, multiple_messages_label, this_message_label};
 use crate::i18n::tr;
 use crate::post_follow::follow_label;
@@ -105,7 +106,7 @@ pub(super) fn reaction_button(menu: &MessageMenu, glyph: &str, index: usize) -> 
         .text_size(px(17.))
         .font_family(theme::EMOJI_FONT_FAMILY)
         .when(selected, |button| button.bg(theme::reaction_on_own()))
-        .child(emoji_presentation(glyph))
+        .child(picture(glyph, 18.))
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             react(&picked, window, cx);
@@ -560,5 +561,16 @@ pub fn message_toolbar(menu: MessageMenu, cx: &App) -> AnyElement {
             GlobalState::suppress_text_selection(cx)
         })
         .children(children);
+    // Keep the hover target stationary while the controls appear.
+    let bar = if cx.reduce_motion() {
+        bar.into_any_element()
+    } else {
+        bar.with_animation(
+            element_id("message-toolbar-enter", &menu.key),
+            Animation::new(Duration::from_millis(120)).with_easing(ease_out_quint()),
+            |bar, progress| bar.opacity(progress),
+        )
+        .into_any_element()
+    };
     toolbar_slot(element_id("message-toolbar", &menu.key), hover, bar).into_any_element()
 }

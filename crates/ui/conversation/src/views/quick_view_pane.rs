@@ -145,6 +145,7 @@ pub struct QuickViewPane {
     app: Entity<AppState>,
     activity: Entity<ActivityCenter>,
     scroll: ScrollHandle,
+    unread_only: bool,
     _observations: [Subscription; 2],
 }
 
@@ -182,6 +183,7 @@ impl QuickViewPane {
             app,
             activity,
             scroll: ScrollHandle::new(),
+            unread_only: false,
             _observations: observations,
         }
     }
@@ -197,12 +199,58 @@ impl QuickViewPane {
                 today,
                 offset,
             ),
+            QuickView::FollowedThreads => {
+                let mut groups = std::collections::HashMap::<String, Vec<String>>::new();
+                for t in state
+                    .followed_threads
+                    .iter()
+                    .filter(|t| t.following && (!self.unread_only || t.unread))
+                {
+                    groups
+                        .entry(t.channel.clone())
+                        .or_default()
+                        .push(t.latest.clone());
+                }
+                let mut messages = groups
+                    .into_iter()
+                    .filter_map(|(id, ids)| {
+                        Some((id.clone(), state.store.messages_by_id(&id, &ids).ok()?))
+                    })
+                    .collect::<std::collections::HashMap<_, _>>();
+                state
+                    .followed_threads
+                    .iter()
+                    .filter_map(|t| {
+                        let m = messages.get_mut(&t.channel)?.remove(&t.latest)?;
+                        if m.deleted {
+                            return None;
+                        }
+                        let place = place_of(&state.sidebar, &t.channel)?;
+                        Some(QuickRow {
+                            conversation_id: t.channel.clone(),
+                            message_id: Some(t.latest.clone()),
+                            author_id: m.sender_id,
+                            author: m
+                                .sender_name
+                                .unwrap_or_else(|| tr("quick_view.unknown_author")),
+                            place: if t.unread {
+                                format!("● {place}")
+                            } else {
+                                place
+                            },
+                            time: time_label(t.updated, today, offset),
+                            preview: store::plain_text(&m.body_html),
+                            saved: None,
+                        })
+                    })
+                    .collect()
+            }
             QuickView::Drafts => draft_rows(&state.local_previews, &state.sidebar),
             QuickView::Saved => saved_rows(state.saved.items(), &state.sidebar, today, offset),
         }
     }
 
-    fn header(&self, view: QuickView, count: usize) -> Div {
+    fn header(&self, view: QuickView, count: usize, cx: &Context<Self>) -> Div {
         h_flex()
             .h(px(HEADER_HEIGHT))
             .flex_none()
@@ -216,6 +264,29 @@ impl QuickViewPane {
                     .text_color(theme::text())
                     .child(view.title()),
             )
+            .when(view == QuickView::FollowedThreads, |header| {
+                header.child(
+                    div()
+                        .id("filter-threads")
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .bg(theme::surface_raised())
+                        .text_color(theme::accent_text())
+                        .hover(|item| item.bg(theme::row_hover()))
+                        .cursor_pointer()
+                        .text_size(px(13.))
+                        .child(tr(if self.unread_only {
+                            "sidebar.quick_view.show_all"
+                        } else {
+                            "sidebar.quick_view.unread_only"
+                        }))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.unread_only = !this.unread_only;
+                            cx.notify();
+                        })),
+                )
+            })
             .when(count > 0, |header| {
                 header.child(
                     div()
@@ -346,7 +417,11 @@ impl Render for QuickViewPane {
                     .text_center()
                     .text_size(px(13.))
                     .text_color(theme::text_muted())
-                    .child(view.empty_text())
+                    .child(if view == QuickView::FollowedThreads && self.unread_only {
+                        tr("sidebar.quick_view.caught_up")
+                    } else {
+                        view.empty_text()
+                    })
                     .into_any_element(),
             );
         }
@@ -359,7 +434,7 @@ impl Render for QuickViewPane {
             .rounded(px(10.))
             .bg(theme::surface())
             .overflow_hidden()
-            .child(self.header(view, rows.len()))
+            .child(self.header(view, rows.len(), cx))
             .child(div().w_full().h(px(1.)).flex_none().bg(theme::border()))
             .child(with_top_edge(
                 v_flex()

@@ -280,6 +280,9 @@ settings:
     schedule_error: "無法儲存每週暫停排程。"
     turn_off_all: 關閉所有通知
     turn_off_all_detail: "不顯示彈出通知、桌面通知，不播放音效、不響鈴，也沒有會議提醒或工作列閃爍。未讀標記會保留"
+    system_notifications: 使用系統通知接收訊息提醒
+    system_notifications_detail: 請在系統設定中允許通知，然後在下方傳送測試通知。
+    unread_badge: 在應用程式圖示上顯示未讀數
     flash_taskbar: 收到通知時閃爍工作列
     flash_taskbar_detail: "收到新訊息時持續提醒，直到開啟視窗"
     play_sounds: 收到通知時播放音效
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "關閉時僅顯示「新訊息」"
     team_mentions: "團隊 @提及"
   appearance:
+    motion: "減少動態效果"
+    motion_detail: "即使系統動畫已開啟，也限制介面動畫。"
+    presets: "外觀預設"
+    presets_detail: "套用配色、字型及相符的圖示，保留佈景主題和縮放比例。"
+    app_icon: 應用程式圖示
+    app_icon_detail: 跟隨配色方式或選擇固定圖示。
+    app_icon_auto: 跟隨配色方式
+    app_icon_blue: 藍色
     color_scheme: 配色方案
     color_scheme_detail: Rusty Teams 使用的色彩風格
     color_scheme_detail_custom: "Rusty Teams 使用的色彩風格。也可在 %{path} 新增自己的 .toml 檔案"
@@ -340,15 +351,19 @@ settings:
       detail: "行事曆的週、月檢視與日期選擇器的起始星期"
       auto: "自動 (%{day})"
   chats:
+    channel_default: "應用程式預設值"
+    channel_override: "我在此頻道的版面配置"
+    channel_threads: "討論串"
     customize_view: "自訂檢視"
     viewing_chats_channels: "檢視聊天和頻道"
     viewing_chats_channels_detail: "選擇聊天、團隊和頻道在側邊欄中的顯示方式。"
     combined: "合併"
     separate: "分開"
-    channel_newest_first: "最新活動優先"
-    channel_oldest_first: "最舊優先"
-    channel_posts: "頻道貼文"
-    channel_posts_detail: "頻道「貼文」動態中的貼文排序方式"
+    channel_post_order: "貼文順序"
+    channel_newest_first: "最新在前"
+    channel_oldest_first: "最早在前"
+    channel_posts: "頻道版面配置"
+    channel_posts_detail: "在此裝置上，討論串會在底部顯示新訊息，並在右側顯示回覆。"
     density: 訊息密度
     read_receipts: 已讀回條
     message_actions: 按右鍵時顯示訊息動作
@@ -516,6 +531,17 @@ tray:
   notifications: 通知
   mute_sound: 關閉通知音效
 notify:
+  delivery_app: "使用應用程式內的橫幅。"
+  delivery_system: "已選取系統通知。請傳送測試通知。"
+  delivery_off: "通知已關閉。測試會略過訊息規則。"
+  delivery_bundle: "請開啟已安裝的 Rusty Teams.app 以使用系統通知。"
+  delivery_denied: "通知已封鎖。請在系統設定 → 通知中允許 Rusty Teams。"
+  delivery_accepted: "macOS 已接受通知。專注模式可能會隱藏橫幅。"
+  delivery_error: "macOS 無法接受通知。請檢查系統設定 → 通知。"
+  badge_test: "應用程式圖示標記"
+  badge_button: "測試標記"
+  badge_running: "測試四秒鐘…"
+  badge_detail: "在支援的桌面上顯示 1 四秒鐘，不變更訊息未讀狀態。"
   mark_read: 標示為已讀
   reply: 回覆
   decline: 拒絕
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: "無法連線至 Teams，正在重試"
     personal_account_unsupported: 尚未支援個人 Microsoft 帳戶，請使用工作或學校帳戶登入。應用程式每分鐘會再次檢查一次。
   banner:
+    unsent: "%{pending} 則待傳送 · %{failed} 則待檢查"
     connecting: 連線中...
     reconnecting: 重新連線中...
     offline: 連線至 Teams 時發生錯誤，請重新連線以繼續對話。
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "在資料夾中顯示"
   failed: "儲存失敗：%{reason}"
 status_menu:
+  open_second: "開啟第二個設定檔"
+  open_default: "開啟預設設定檔"
   guest_org: "%{name}（來賓）"
   org_sign_in: 這個組織發生問題，請切換過去以深入了解。
   org_live_blocked: 沒有來自此組織的通知。您組織的網路封鎖了這些通知。切換以查看新訊息。
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: 會議聊天
     muted: 已靜音
   quick_view:
+    threads: "追蹤的討論串"
+    threads_empty: "追蹤頻道討論串即可在此查看回覆。"
+    caught_up: "沒有未讀討論串。"
+    unread_only: "僅顯示未讀"
+    show_all: "顯示全部"
+    follow: "追蹤"
+    unfollow: "取消追蹤"
     mentions: 提及
     drafts: 草稿
     saved: 已儲存
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "今天 %{time}"
   outbox:
+    check_delivery: "無法確認送達。請先檢查交談再重試。"
     unreadable: "無法讀取已儲存的訊息"
   org:
     not_saved: "未儲存 %{file}"

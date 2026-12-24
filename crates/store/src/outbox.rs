@@ -73,6 +73,15 @@ impl Store {
         Ok(sending.is_some())
     }
 
+    /// Does not hydrate message contents or attachment data.
+    pub fn outbox_counts(&self) -> Result<(i64, i64)> {
+        Ok(self.read()?.query_row(
+            "SELECT count(*) FILTER (WHERE state=?1), count(*) FILTER (WHERE state=?2) FROM outbox",
+            params![OutboxState::Sending.as_str(), OutboxState::Failed.as_str()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?)
+    }
+
     pub fn sending_outbox(&self) -> Result<Vec<OutboxRecord>> {
         let connection = self.read()?;
         let mut statement = connection.prepare_cached(&format!(

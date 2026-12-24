@@ -3555,6 +3555,22 @@ impl<M: InputModeKind> Element for TextElement<M> {
                 window,
                 cx,
             );
+            if let Some(paint) = self.state.read(cx).row_painter {
+                let mut top = p.y;
+                for (ix, visual) in line.wrapped_lines.iter().enumerate() {
+                    let left = p.x + line.row_left(ix, &prepaint.last_layout);
+                    let y = top + visual.inline_offset;
+                    let bounds = |range| {
+                        let span = visual.spans(range).into_iter().next()?;
+                        Some(Bounds::from_corners(
+                            point(left + span.start, y),
+                            point(left + span.end, y + line_height),
+                        ))
+                    };
+                    paint(&visual.text, &bounds, window, cx);
+                    top += line.row_height(ix, line_height);
+                }
+            }
             self.paint_line_labels(line, row, p, &prepaint.last_layout, window, cx);
             offset_y += line.size(line_height).height;
 

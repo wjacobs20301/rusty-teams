@@ -1793,7 +1793,7 @@ impl Render for AppShell {
             .collect();
         let title_bar = render_title_bar(
             show_apps,
-            crate::active_appearance::current(cx).app_icon,
+            crate::active_appearance::current(cx).app_icon(),
             state
                 .account
                 .name()

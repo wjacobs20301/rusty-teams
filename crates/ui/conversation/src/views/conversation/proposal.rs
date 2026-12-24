@@ -358,9 +358,13 @@ impl ConversationView {
             self.open_new_post(window, cx);
             self.restore_subject(subject, window, cx);
         }
-        let composer = match self.reply_composer.clone() {
-            Some(reply_composer) if self.in_feed() && reply_to.is_some() => reply_composer,
-            _ => self.composer.clone(),
+        let composer = if self.in_feed() && reply_to.is_some() {
+            let Some(editor) = self.active_reply_composer(cx) else {
+                return false;
+            };
+            editor
+        } else {
+            self.composer.clone()
         };
         composer.update(cx, |composer, cx| {
             if reply_to.is_none() {

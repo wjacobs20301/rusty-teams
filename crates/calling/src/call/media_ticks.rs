@@ -13,6 +13,68 @@ const ICE_RESTART_ANSWER_LIMIT: Duration = Duration::from_secs(8);
 const RESTART_RETRY_AFTER: Duration = Duration::from_secs(5);
 const FOLLOW_RETRY_TICKS: u32 = 10;
 
+// A Bluetooth profile change can take several seconds after the last OS
+// notification. Retry only the speaker, never reopen the mic on this timer.
+#[derive(Default)]
+pub(super) struct SpeakerRetry {
+    due: Option<Instant>,
+    attempts: usize,
+}
+
+impl SpeakerRetry {
+    pub(super) fn after_selection(&mut self, success: bool, now: Instant) {
+        self.attempts = 0;
+        self.due = (!success).then_some(now + Duration::from_secs(1));
+    }
+
+    fn poll(&mut self, now: Instant, owns_playout: bool, mut select: impl FnMut() -> bool) {
+        if !owns_playout {
+            self.due = None;
+            return;
+        }
+        if self.due.is_none_or(|at| now < at) {
+            return;
+        }
+        self.attempts += 1;
+        self.due = if select() || self.attempts >= 3 {
+            None
+        } else {
+            Some(now + Duration::from_secs(1 << self.attempts))
+        };
+    }
+}
+
+fn retry_speaker(s: &mut DriveState, live: &Live, control: &CallControl, timeline: &Timeline) {
+    let active = s.playout_enabled()
+        && live
+            .audio
+            .as_ref()
+            .is_some_and(AudioSetup::uses_platform_playout);
+    s.speaker_retry.poll(Instant::now(), active, || {
+        let listed = devices::list_devices(&s.factory);
+        let started = follow_device_change(
+            Flow::Render,
+            (&s.device_lists.outputs, &listed.outputs),
+            &s.output,
+            &mut s.applied_output,
+            &[],
+            |index| devices::select_output_index(&s.factory, index),
+            timeline,
+            control,
+        );
+        if listed != s.device_lists {
+            s.device_debounce.signal(Instant::now());
+        }
+        started || s.applied_output.is_some()
+    });
+}
+
+async fn sample_stats<T>(request: impl std::future::Future<Output = T>) -> Option<T> {
+    // The native callback can be delayed while changing networks. Leave
+    // time for mute, hangup and ICE recovery even if it never comes back.
+    tokio::time::timeout(STATS_PERIOD / 2, request).await.ok()
+}
+
 #[allow(unused_variables, unreachable_code, clippy::too_many_arguments)]
 pub(super) async fn on_stats(
     s: &mut DriveState,
@@ -25,6 +87,7 @@ pub(super) async fn on_stats(
     state: &mut CallState,
     report: &mut CallReport,
 ) -> Result<DriveStep> {
+    retry_speaker(s, live, control, timeline);
     if s.local_video.take_effects_failure() {
         timeline.record("camera effects failed", "segmentation model did not load");
         control.send(CallUpdate::Notice(CAMERA_EFFECTS_FAILED_NOTICE.into()));
@@ -55,9 +118,26 @@ pub(super) async fn on_stats(
         }
         control.send(CallUpdate::Speakers(speakers));
     }
-    let snapshot = collect_stats(&s.current.peer, &s.layout_plan.screen_share_mids).await;
+    let snapshot = sample_stats(collect_stats(
+        &s.current.peer,
+        &s.layout_plan.screen_share_mids,
+    ))
+    .await;
+    if s.stats_stalled != snapshot.is_none() {
+        s.stats_stalled = snapshot.is_none();
+        timeline.record(
+            "media stats",
+            if s.stats_stalled {
+                "sample timed out"
+            } else {
+                "sampling resumed"
+            },
+        );
+    }
+    let snapshot = snapshot.unwrap_or_default();
     s.ticks += 1;
-    if s.layout == Layout::OneToOne
+    if snapshot.collected
+        && s.layout == Layout::OneToOne
         && s.negotiator.path() == MediaPath::Direct
         && s.ticks >= s.follow_streams_from_tick
     {
@@ -167,7 +247,7 @@ pub(super) async fn on_stats(
             ),
         );
     }
-    if s.ticks.is_multiple_of(HEALTH_EVERY_TICKS) {
+    if snapshot.collected && s.ticks.is_multiple_of(HEALTH_EVERY_TICKS) {
         control.send(CallUpdate::Sample(StatsSample {
             audio_in_packets: snapshot.inbound_packets,
             audio_out_packets: snapshot.outbound_packets,
@@ -185,7 +265,7 @@ pub(super) async fn on_stats(
             share_in_packets: snapshot.share_inbound_packets,
             share_out_packets: snapshot.share_outbound_packets,
             audio: crate::diagnostics::AudioCounters {
-                collected_ms: snapshot.collected.then(|| timeline.elapsed_ms()),
+                collected_ms: Some(timeline.elapsed_ms()),
                 ..snapshot.audio.clone()
             },
         }));
@@ -243,37 +323,40 @@ pub(super) async fn on_stats(
         report.dtls_cipher = snapshot.dtls_cipher.clone();
         report.srtp_cipher = snapshot.srtp_cipher.clone();
     }
-    report.inbound_packets = snapshot.inbound_packets;
-    report.inbound_bytes = snapshot.inbound_bytes;
-    report.outbound_packets = snapshot.outbound_packets;
-    report.video = VideoReport {
-        frames_received: live.video_counters.received.load(Ordering::Relaxed),
-        frames_published: live.video_counters.published.load(Ordering::Relaxed),
-        ..snapshot.video.clone()
-    };
+    if snapshot.collected {
+        report.inbound_packets = snapshot.inbound_packets;
+        report.inbound_bytes = snapshot.inbound_bytes;
+        report.outbound_packets = snapshot.outbound_packets;
+        report.video = VideoReport {
+            frames_received: live.video_counters.received.load(Ordering::Relaxed),
+            frames_published: live.video_counters.published.load(Ordering::Relaxed),
+            ..snapshot.video.clone()
+        };
+    }
     if s.ticks.is_multiple_of(TICKS_PER_SECOND) {
         s.second += 1;
-        let (decoded_rms, ratio) = {
-            let recording = recording.lock().await;
-            recording.per_second.last().copied().unwrap_or_default()
-        };
-        if snapshot.inbound_packets > s.previous_packets {
-            report.seconds_with_inbound_audio += 1;
-        }
-        s.previous_packets = snapshot.inbound_packets;
-        report.seconds.push(AudioSecond {
-            second: s.second,
-            packets: snapshot.inbound_packets,
-            bytes: snapshot.inbound_bytes,
-            audio_level: snapshot.audio_level,
-            decoded_rms,
-            tone_ratio: ratio,
-        });
-        control.send(CallUpdate::Stats {
-            inbound_packets: snapshot.inbound_packets,
-            outbound_packets: snapshot.outbound_packets,
-        });
-        timeline.record(
+        if snapshot.collected {
+            let (decoded_rms, ratio) = {
+                let recording = recording.lock().await;
+                recording.per_second.last().copied().unwrap_or_default()
+            };
+            if snapshot.inbound_packets > s.previous_packets {
+                report.seconds_with_inbound_audio += 1;
+            }
+            s.previous_packets = snapshot.inbound_packets;
+            report.seconds.push(AudioSecond {
+                second: s.second,
+                packets: snapshot.inbound_packets,
+                bytes: snapshot.inbound_bytes,
+                audio_level: snapshot.audio_level,
+                decoded_rms,
+                tone_ratio: ratio,
+            });
+            control.send(CallUpdate::Stats {
+                inbound_packets: snapshot.inbound_packets,
+                outbound_packets: snapshot.outbound_packets,
+            });
+            timeline.record(
                         "stats",
                         format!(
                             "in packets={} bytes={} level={:.3} rms={decoded_rms:.3} tone={ratio:.2} out packets={} mic={:.3} erle={:.1} dtls={} video in packets={} decoded={} {}x{} out packets={} encoded={} {}x{} mixer reports {} (rtt {:.0} ms) out bytes={} sources={:?} video senders={:?}{}{}{}",
@@ -286,9 +369,19 @@ pub(super) async fn on_stats(
                             snapshot.audio_receive_summary()
                         ),
                     );
+        }
         #[cfg(not(windows))]
-        if live.audio.as_ref().is_some_and(AudioSetup::uses_devices) {
+        if live
+            .audio
+            .as_ref()
+            .is_some_and(AudioSetup::uses_platform_playout)
+        {
             let listed = devices::list_devices(&s.factory);
+            if listed != s.device_lists {
+                // A new default or renumbered endpoint can change the selected
+                // device even when the set of endpoint IDs is identical.
+                s.device_debounce.signal(Instant::now());
+            }
             let previous_ids: Vec<String> = s
                 .device_lists
                 .inputs
@@ -401,6 +494,10 @@ pub(super) fn refresh_devices(
         |index| devices::select_output_index(&s.factory, index),
         timeline,
         control,
+    );
+    s.speaker_retry.after_selection(
+        resuming || s.applied_output.is_some() || s.device_lists.outputs.is_empty(),
+        Instant::now(),
     );
     if resuming && !output_changed {
         return false;
@@ -898,7 +995,7 @@ pub(super) async fn restart_ice(
             .await;
             return DriveStep::Stop;
         }
-        Ok(Err(_)) if Instant::now() >= deadline => {
+        Ok(Err(_)) if Instant::now() >= deadline && !s.current.connected() => {
             advance(state, CallSignal::ReconnectTimedOut, control);
             return DriveStep::Stop;
         }
@@ -907,6 +1004,12 @@ pub(super) async fn restart_ice(
                 s.negotiator.escalation_failed();
             } else {
                 discard_restart_offer(&s.current.peer, &mut s.negotiator).await;
+            }
+            // The original path may have recovered during the offer.
+            // Let the drive loop process its queued event or the deadline.
+            if s.current.connected() {
+                super::signaling_loop::original_recovered(s, timeline, control, state);
+                return DriveStep::Stay;
             }
             timeline.record(
                 "ICE restart offer timed out",
@@ -981,6 +1084,54 @@ async fn discard_restart_offer(peer: &PeerConnection, negotiator: &mut MediaNego
 #[cfg(test)]
 mod device_refresh_tests {
     use super::*;
+
+    #[test]
+    fn speaker_retries_back_off_and_stop_after_three_attempts() {
+        let mut retry = SpeakerRetry::default();
+        let now = Instant::now();
+        retry.after_selection(false, now);
+        let mut attempts = Vec::new();
+        for i in 0..30 {
+            retry.poll(now + Duration::from_secs(i), true, || {
+                attempts.push(i);
+                false
+            });
+        }
+        assert_eq!(attempts, [1, 3, 7]);
+    }
+
+    #[test]
+    fn speaker_retries_stop_on_success_hold_or_a_new_selection() {
+        let mut retry = SpeakerRetry::default();
+        let now = Instant::now();
+        for (owner, success) in [(true, false), (false, false), (true, true)] {
+            retry.after_selection(false, now);
+            if success {
+                retry.after_selection(true, now);
+            }
+            let mut called = false;
+            retry.poll(now + Duration::from_secs(1), owner, || {
+                called = true;
+                true
+            });
+            assert_eq!(called, owner && !success);
+            retry.poll(now + Duration::from_secs(30), true, || {
+                panic!("stale retry")
+            });
+        }
+    }
+
+    #[tokio::test]
+    async fn stalled_stats_release_the_call_loop_and_later_samples_resume() {
+        let missing = sample_stats(std::future::pending::<u32>());
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(2), missing)
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(sample_stats(async { 7 }).await, Some(7));
+    }
 
     #[test]
     fn parked_watchers_leave_the_adm_alone_and_resume_reselects_both_devices() {

@@ -280,6 +280,9 @@ settings:
     schedule_error: "Týždennú pauzu sa nepodarilo uložiť."
     turn_off_all: Vypnúť všetky upozornenia
     turn_off_all_detail: "Žiadne vyskakovacie upozornenia, upozornenia na ploche, zvuky, zvonenie, pripomienky schôdzí ani blikanie panela úloh. Značky neprečítaných zostávajú"
+    system_notifications: Používať systémové upozornenia na správy
+    system_notifications_detail: Povoľte upozornenia v nastaveniach systému a odošlite test nižšie.
+    unread_badge: Zobraziť počet neprečítaných správ na ikone
     flash_taskbar: Pri prijatí upozornenia zabliká ikona na paneli úloh
     flash_taskbar_detail: "Pri nových správach, kým neotvoríte okno"
     play_sounds: Prehrávať zvuky pri upozorneniach
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "Vypnuté: iba \"Nová správa\""
     team_mentions: "@zmienky tímu"
   appearance:
+    motion: "Obmedziť pohyb"
+    motion_detail: "Obmedziť animácie aj pri zapnutých systémových animáciách."
+    presets: "Predvoľby vzhľadu"
+    presets_detail: "Použiť farby, písmo a zodpovedajúcu ikonu. Zachovať motív a priblíženie."
+    app_icon: Ikona aplikácie
+    app_icon_detail: Použite farebnú schému alebo vyberte pevnú ikonu.
+    app_icon_auto: Automaticky
+    app_icon_blue: Modrá
     color_scheme: Farebná schéma
     color_scheme_detail: Farby používané v aplikácii Rusty Teams
     color_scheme_detail_custom: "Farby používané v aplikácii Rusty Teams. Vlastné schémy pridáte ako súbory .toml v %{path}"
@@ -340,15 +351,19 @@ settings:
       detail: "Týmto dňom sa začínajú týždne a mesiace v kalendári aj výbery dátumu"
       auto: "Automaticky (%{day})"
   chats:
+    channel_default: "Predvolené"
+    channel_override: "Moje rozloženie kanála"
+    channel_threads: "Vlákna"
     customize_view: "Prispôsobiť zobrazenie"
     viewing_chats_channels: "Zobrazenie chatov a kanálov"
     viewing_chats_channels_detail: "Vyberte spôsob zobrazenia chatov, tímov a kanálov na bočnom paneli."
     combined: "Kombinované"
     separate: "Samostatné"
-    channel_newest_first: "Najnovšia aktivita ako prvá"
-    channel_oldest_first: "Najstaršie ako prvé"
-    channel_posts: "Príspevky v kanáli"
-    channel_posts_detail: "Poradie príspevkov v kanáli"
+    channel_post_order: "Poradie príspevkov"
+    channel_newest_first: "Najnovšie"
+    channel_oldest_first: "Najstaršie"
+    channel_posts: "Rozloženie kanálov"
+    channel_posts_detail: "Vlákna na tomto zariadení zobrazia nové správy dole a odpovede vpravo."
     density: Hustota správ
     read_receipts: Potvrdenia o prečítaní
     message_actions: Zobraziť akcie správy po kliknutí pravým tlačidlom
@@ -516,6 +531,17 @@ tray:
   notifications: Upozornenia
   mute_sound: Stíšiť zvuk
 notify:
+  delivery_app: "Bannery v aplikácii."
+  delivery_system: "Vybraté systémové upozornenia. Odošlite test."
+  delivery_off: "Upozornenia sú vypnuté. Test obíde pravidlá správ."
+  delivery_bundle: "Systémové upozornenia vyžadujú nainštalovanú aplikáciu Rusty Teams.app."
+  delivery_denied: "Upozornenia sú blokované. Povoľte Rusty Teams v Systémové nastavenia → Hlásenia."
+  delivery_accepted: "macOS prijal hlásenie. Sústredenie môže skryť bannery."
+  delivery_error: "macOS neprijal hlásenie. Skontrolujte Systémové nastavenia → Hlásenia."
+  badge_test: "Odznak ikony"
+  badge_button: "Test odznaku"
+  badge_running: "Test trvá štyri sekundy…"
+  badge_detail: "Na podporovaných systémoch sa na štyri sekundy zobrazí 1 bez zmeny stavu správ."
   mark_read: Označiť ako prečítané
   reply: Odpovedať
   decline: Odmietnuť
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: "Nedá sa spojiť s Teams, skúša sa znova"
     personal_account_unsupported: Osobné účty Microsoft zatiaľ nie sú podporované. Prihláste sa pracovným alebo školským účtom. Aplikácia to kontroluje znova každú minútu.
   banner:
+    unsent: "Čakajúce %{pending} · Na kontrolu %{failed}"
     connecting: Pripája sa...
     reconnecting: Znova sa pripája...
     offline: Pri pripájaní k Teams sa niečo pokazilo. Znova sa pripojte, aby ste mohli pokračovať v konverzácii.
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "Zobraziť v priečinku"
   failed: "Uloženie zlyhalo: %{reason}"
 status_menu:
+  open_second: "Otvoriť druhý profil"
+  open_default: "Otvoriť predvolený profil"
   guest_org: "%{name} (hosť)"
   org_sign_in: V tejto organizácii sa vyskytol problém. Prepnite sa do nej a zistite viac.
   org_live_blocked: Žiadne oznámenia z tejto organizácie. Sieť vašej organizácie ich blokuje. Prepnite sa, ak chcete vidieť nové správy.
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: Chaty schôdzí
     muted: Stlmené
   quick_view:
+    threads: "Sledované vlákna"
+    threads_empty: "Sledujte vlákno kanála a tu uvidíte odpovede."
+    caught_up: "Žiadne neprečítané vlákna."
+    unread_only: "Len neprečítané"
+    show_all: "Zobraziť všetky"
+    follow: "Sledovať"
+    unfollow: "Prestať sledovať"
     mentions: Zmienenia
     drafts: Koncepty
     saved: Uložené
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "Dnes %{time}"
   outbox:
+    check_delivery: "Doručenie je neisté. Pred ďalším pokusom skontrolujte konverzáciu."
     unreadable: "Uloženú správu sa nepodarilo prečítať"
   org:
     not_saved: "%{file} nebol uložený"

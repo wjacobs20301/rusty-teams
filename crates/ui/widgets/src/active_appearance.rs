@@ -28,7 +28,68 @@ pub fn system_theme(appearance: WindowAppearance) -> SystemTheme {
 /// How long to wait after a theme file changed before it is read.
 const THEME_FILE_SETTLE: Duration = Duration::from_millis(150);
 
+#[derive(Default)]
+struct MotionPreference {
+    forced: bool,
+    previous: bool,
+}
+impl Global for MotionPreference {}
+const MOTION_KEY: &str = "appearance.reduce_motion";
+pub fn motion_forced(cx: &App) -> bool {
+    cx.try_global::<MotionPreference>()
+        .is_some_and(|m| m.forced)
+}
+
+fn apply_motion(force: bool, cx: &mut App) {
+    if force == motion_forced(cx) {
+        return;
+    }
+    if force {
+        cx.set_global(MotionPreference {
+            forced: true,
+            previous: cx.reduce_motion(),
+        });
+        cx.set_reduce_motion(true);
+    } else {
+        let previous = cx.global::<MotionPreference>().previous;
+        cx.set_global(MotionPreference::default());
+        cx.set_reduce_motion(previous);
+        gpui_kit::base::apply_system_reduce_motion(cx);
+    }
+}
+
+pub fn set_motion(force: bool, store: &Store, cx: &mut App) {
+    let _ = store.set_meta(MOTION_KEY, if force { "true" } else { "false" });
+    apply_motion(force, cx);
+    cx.refresh_windows();
+}
+
+/// Keep accessibility, zoom and dark/light preferences intact.
+pub fn apply_preset(blue: bool, store: &Store, cx: &mut App) {
+    let settings = AppearanceSettings {
+        color_scheme: if blue {
+            &theme::TEAMS
+        } else {
+            &theme::RUSTY_TEAMS
+        },
+        pending_scheme: None,
+        icon_override: None,
+        font: if blue {
+            FontChoice::Teams
+        } else {
+            FontChoice::default()
+        },
+        ..current(cx)
+    };
+    apply_font_choice(settings.font, cx);
+    store_settings(settings, store, cx);
+    restyle(cx);
+}
 pub fn install(store: &Store, cx: &mut App) {
+    apply_motion(
+        store.meta(MOTION_KEY).ok().flatten().as_deref() == Some("true"),
+        cx,
+    );
     // Before the settings load: the saved scheme may be a custom one.
     theme::custom::apply_sources(theme::custom::read_sources());
     let settings = appearance::load(store);
@@ -139,6 +200,18 @@ pub fn set_color_scheme(scheme: &'static ColorScheme, store: &Store, cx: &mut Ap
     restyle(cx);
 }
 
+pub fn set_app_icon(icon: Option<appearance::AppIcon>, store: &Store, cx: &mut App) {
+    store_settings(
+        AppearanceSettings {
+            icon_override: icon,
+            ..current(cx)
+        },
+        store,
+        cx,
+    );
+    cx.refresh_windows();
+}
+
 pub fn set_font(choice: FontChoice, store: &Store, cx: &mut App) {
     let settings = AppearanceSettings {
         font: choice,
@@ -172,7 +245,7 @@ pub fn system_appearance_changed(appearance: WindowAppearance, cx: &mut App) {
 /// The dock and app grid show the `.desktop` icon; it follows the chosen app icon.
 #[cfg(target_os = "linux")]
 pub fn show_app_icon_on_desktop(cx: &App) {
-    let icon = current(cx).app_icon;
+    let icon = current(cx).app_icon();
     app_base::linux_desktop::show_app_icon(icon.png(), icon == appearance::AppIcon::default());
 }
 
@@ -196,8 +269,8 @@ mod tests {
     use store::Store;
 
     use super::{
-        apply_theme_files, current, install, set_color_scheme, set_font, set_theme, set_zoom,
-        system_appearance_changed,
+        apply_preset, apply_theme_files, current, install, motion_forced, set_color_scheme,
+        set_font, set_motion, set_theme, set_zoom, system_appearance_changed,
     };
     use crate::appearance::{self, AppearanceSettings, FontChoice, ThemeChoice};
     use crate::theme::{self, Shade};
@@ -212,6 +285,28 @@ mod tests {
         THEME_STATE
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    #[gpui_kit::test]
+    fn presets_keep_accessibility_and_restore_matching_icons(cx: &mut TestAppContext) {
+        let _theme_state = theme_state();
+        let store = Store::open_in_memory().unwrap();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install(&store, cx);
+            set_motion(true, &store, cx);
+            set_theme(ThemeChoice::HighContrast, &store, cx);
+            for blue in [true, false] {
+                apply_preset(blue, &store, cx);
+                let saved = appearance::load(&store);
+                assert_eq!(saved.icon_override, None);
+                assert_eq!(saved.theme, ThemeChoice::HighContrast);
+                assert_eq!(saved.color_scheme.id == "teams", blue);
+                assert!(cx.reduce_motion());
+            }
+            set_motion(false, &store, cx);
+            assert!(!motion_forced(cx));
+        });
     }
 
     #[gpui_kit::test]

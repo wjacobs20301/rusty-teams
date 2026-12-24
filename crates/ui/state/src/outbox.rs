@@ -169,58 +169,80 @@ fn is_permanent(error: &teams_core::Error) -> bool {
     }
 }
 
-fn comparable(text: &str) -> String {
-    text.chars()
-        .filter(|character| character.is_alphanumeric())
-        .collect()
-}
-
-fn is_duplicate(
+// A text match is not a delivery receipt. Stop automatic replay and keep
+// ambiguous rows available for explicit Retry or Delete.
+fn needs_review(
     recent: &[MessageRecord],
-    my_user_id: &str,
-    created_at: DateTime<Utc>,
-    text: &str,
+    me: &str,
+    record: &OutboxRecord,
+    outgoing: &Outgoing,
 ) -> bool {
-    let wanted = comparable(text);
-    let since = created_at - chrono::Duration::seconds(DUPLICATE_WINDOW_SECONDS);
-    !wanted.is_empty()
-        && recent.iter().any(|message| {
-            !message.deleted
-                && message.sender_id.as_deref() == Some(my_user_id)
-                && message.created_at >= since
-                && comparable(&plain_text(&message.body_html)) == wanted
-        })
+    let since = record.created_at - chrono::Duration::seconds(DUPLICATE_WINDOW_SECONDS);
+    let text = outgoing.text();
+    let comparable = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let wanted = comparable(&text);
+    recent.iter().any(|m| {
+        if m.deleted
+            || m.conversation_id != record.conversation_id
+            || m.sender_id.as_deref() != Some(me)
+            || m.created_at < since
+        {
+            return false;
+        }
+        match record.target {
+            OutboxTarget::Thread if m.reply_to_id != record.thread_root_id => return false,
+            OutboxTarget::Post if m.reply_to_id.is_some() => return false,
+            _ => {}
+        }
+        let body = comparable(&plain_text(&m.body_html));
+        // Uploaded images and quotes may be rewritten by the service.
+        body == wanted
+            || (outgoing.reply.is_some() && body.ends_with(&wanted))
+            || (outgoing.has_attachments()
+                && (body.contains('\u{fffc}')
+                    || m.body_html.contains("<img")
+                    || !matches!(m.attachments_json.as_str(), "" | "[]")))
+    })
 }
 
-/// Personal replay has no client message id. A row left behind after a successful post is
-/// treated as delivered when the same text is already in the chat.
-async fn personal_already_sent(
+fn review_reason() -> String {
+    app_base::ui_locale::tr("state.outbox.check_delivery")
+}
+
+async fn personal_needs_review(
     session: &session::Session,
     store: &Store,
     record: &OutboxRecord,
     outgoing: &Outgoing,
 ) -> bool {
-    let _ = refresh_personal_conversation(session, store, &record.conversation_id).await;
+    if !refresh_personal_conversation(session, store, &record.conversation_id).await {
+        return true;
+    }
     let Some(me) = store
         .meta("me_user_id")
         .ok()
         .flatten()
         .filter(|id| !id.is_empty())
     else {
-        return false;
+        return true;
     };
     let Ok(recent) = store.messages(&record.conversation_id, None, RECENT_MESSAGES) else {
-        return false;
+        return true;
     };
-    is_duplicate(&recent, &me, record.created_at, &outgoing.text())
+    needs_review(&recent, &me, record, outgoing)
 }
 
-async fn already_sent(
+async fn work_needs_review(
     engine: &Engine,
     record: &mut OutboxRecord,
     outgoing: &Outgoing,
 ) -> teams_core::Result<bool> {
-    if let Err(error) = engine.fetch_newer(&record.conversation_id).await {
+    if record.target == OutboxTarget::Thread {
+        let Some(root) = record.thread_root_id.as_deref().filter(|id| !id.is_empty()) else {
+            return Ok(true);
+        };
+        engine.refresh_thread(&record.conversation_id, root).await?;
+    } else if let Err(error) = engine.fetch_newer(&record.conversation_id).await {
         let chat = engine
             .recover_one_on_one(&record.conversation_id, error)
             .await?;
@@ -228,27 +250,27 @@ async fn already_sent(
         engine.fetch_newer(&record.conversation_id).await?;
     }
     let Some(me) = engine.me() else {
-        return Ok(false);
+        return Ok(true);
     };
-    let recent = engine
-        .store()
-        .messages(&record.conversation_id, None, RECENT_MESSAGES)?;
-    Ok(is_duplicate(
-        &recent,
-        &me.user_id,
-        record.created_at,
-        &outgoing.text(),
-    ))
+    let recent = match (&record.target, &record.thread_root_id) {
+        (OutboxTarget::Thread, Some(root)) => engine
+            .store()
+            .thread_messages(&record.conversation_id, root)?,
+        _ => engine
+            .store()
+            .messages(&record.conversation_id, None, RECENT_MESSAGES)?,
+    };
+    Ok(needs_review(&recent, &me.user_id, record, outgoing))
 }
 
 async fn attempt(
     engine: &Arc<Engine>,
     record: &mut OutboxRecord,
     outgoing: &Outgoing,
-) -> teams_core::Result<Delivered> {
+) -> teams_core::Result<Option<Delivered>> {
     // Graph has no idempotency key: a send cut off by the quit may have gone through.
-    if already_sent(engine, record, outgoing).await? {
-        return Ok(Delivered::Complete { message_id: None });
+    if work_needs_review(engine, record, outgoing).await? {
+        return Ok(None);
     }
     deliver(
         engine,
@@ -258,6 +280,7 @@ async fn attempt(
         outgoing,
     )
     .await
+    .map(Some)
 }
 
 async fn resend(
@@ -284,7 +307,8 @@ async fn resend(
             return Ok(());
         }
         match attempt(engine, record, outgoing).await {
-            Ok(_) => return Ok(()),
+            Ok(None) => return Err(review_reason()),
+            Ok(Some(_)) => return Ok(()),
             Err(error) if is_permanent(&error) => return Err(short_error(&error)),
             Err(error) => failure = short_error(&error),
         }
@@ -427,11 +451,11 @@ async fn personal_attempt(
     outgoing: &Outgoing,
     uploaded: &mut Vec<AmsImage>,
     display_name: &str,
-) -> teams_core::Result<Delivered> {
+) -> teams_core::Result<Option<Delivered>> {
     ensure_personal_sendable(record.target, outgoing)?;
     // A compose send that posted and then failed to delete its row must not be posted again.
-    if personal_already_sent(session, store, record, outgoing).await {
-        return Ok(Delivered::Complete { message_id: None });
+    if personal_needs_review(session, store, record, outgoing).await {
+        return Ok(None);
     }
     let body = personal_body_html(outgoing, uploaded, |image| {
         upload_personal_image(session, &record.conversation_id, image)
@@ -448,9 +472,9 @@ async fn personal_attempt(
     )
     .await
     .map_err(teams_core::Error::from)?;
-    Ok(Delivered::Complete {
+    Ok(Some(Delivered::Complete {
         message_id: Some(message_id),
-    })
+    }))
 }
 
 /// Immediate personal deliver for compose (mirrors Work `deliver` + finish_send).
@@ -545,8 +569,7 @@ pub async fn refresh_personal_conversation(
     if synced.is_empty() {
         return false;
     }
-    let _ = store.upsert_messages(&synced);
-    true
+    store.upsert_messages(&synced).is_ok()
 }
 
 async fn personal_resend(
@@ -583,7 +606,8 @@ async fn personal_resend(
         )
         .await
         {
-            Ok(_) => return Ok(()),
+            Ok(None) => return Err(review_reason()),
+            Ok(Some(_)) => return Ok(()),
             Err(error) if is_permanent(&error) => return Err(short_error(&error)),
             Err(error) => failure = short_error(&error),
         }
@@ -792,6 +816,7 @@ impl AppState {
 
     pub fn outbox_changed(&mut self, conversation_id: String, cx: &mut Context<Self>) {
         self.refresh_local_previews(cx);
+        self.outbox_counts = self.store.outbox_counts().unwrap_or_default();
         cx.emit(AppEvent::Outbox(conversation_id));
     }
 
@@ -963,10 +988,12 @@ mod tests {
         let failed = sending("failed", "old", 2);
         store.put_outbox(&sent).unwrap();
         store.put_outbox(&failed).unwrap();
+        assert_eq!(store.outbox_counts().unwrap(), (2, 0));
         store.rekey_chat("old", "new").unwrap();
 
         assert_eq!(settle_resend(&store, sent, Ok(())), "new");
         assert_eq!(settle_resend(&store, failed, Err("refused".into())), "new");
+        assert_eq!(store.outbox_counts().unwrap(), (0, 1));
         let rows = store.outbox_for_conversation("new").unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, "failed");
@@ -1034,35 +1061,37 @@ mod tests {
     }
 
     #[test]
-    fn an_own_message_with_the_same_text_after_the_send_is_a_duplicate() {
-        let recent = [message("me", 31, "<p>Hello <at>Ada</at>!</p>")];
-        assert!(is_duplicate(&recent, "me", sent_at(30), "Hello @Ada!"));
-    }
-
-    #[test]
-    fn a_message_up_to_five_seconds_before_the_send_still_counts() {
-        let recent = [message("me", 25, "<p>Hi</p>")];
-        assert!(is_duplicate(&recent, "me", sent_at(30), "Hi"));
-        let recent = [message("me", 24, "<p>Hi</p>")];
-        assert!(!is_duplicate(&recent, "me", sent_at(30), "Hi"));
-    }
-
-    #[test]
-    fn other_senders_other_text_and_empty_text_are_no_duplicates() {
-        let recent = [
-            message("other", 31, "<p>Hi</p>"),
-            message("me", 32, "<p>Bye</p>"),
-        ];
-        assert!(!is_duplicate(&recent, "me", sent_at(30), "Hi"));
-        let image_only = [message("me", 31, "<img src=\"x\">")];
-        assert!(!is_duplicate(&image_only, "me", sent_at(30), ""));
-    }
-
-    #[test]
-    fn deleted_messages_are_no_duplicates() {
-        let mut deleted = message("me", 31, "<p>Hi</p>");
-        deleted.deleted = true;
-        assert!(!is_duplicate(&[deleted], "me", sent_at(30), "Hi"));
+    fn replay_compares_the_destination_and_preserves_symbols() {
+        let mut record = sending("pending", "channel", 30);
+        record.target = OutboxTarget::Thread;
+        record.thread_root_id = Some("B".into());
+        let mut m = message("me", 28, "<p>OK!</p>");
+        m.conversation_id = "channel".into();
+        m.reply_to_id = Some("A".into());
+        let check = |m: &MessageRecord, text: &str| {
+            let outgoing = Outgoing {
+                draft: Draft::plain(text),
+                reply: None,
+                images: vec![],
+                ..reply_with_images()
+            };
+            needs_review(std::slice::from_ref(m), "me", &record, &outgoing)
+        };
+        assert!(!check(&m, "OK!"));
+        m.reply_to_id = Some("B".into());
+        assert!(!check(&m, "OK"));
+        assert!(check(&m, "OK!"));
+        m.body_html = "<p>👍</p>".into();
+        assert!(check(&m, "👍"));
+        assert!(!check(&m, "👎"));
+        m.sender_id = Some("other".into());
+        assert!(!check(&m, "👍"));
+        m.sender_id = Some("me".into());
+        m.created_at = sent_at(24);
+        assert!(!check(&m, "👍"));
+        m.created_at = sent_at(31);
+        m.deleted = true;
+        assert!(!check(&m, "👍"));
     }
 
     #[test]

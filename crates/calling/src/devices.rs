@@ -414,13 +414,9 @@ pub fn select_input_index(factory: &PeerConnectionFactory, index: u16) -> bool {
     } else {
         started
     };
-    #[cfg(windows)]
-    return device_switch_applied(selected, started);
-    #[cfg(not(windows))]
-    {
-        let _ = started;
-        selected
-    }
+    // An endpoint can be selectable before its capture stream is ready,
+    // especially during Bluetooth profile changes on macOS.
+    device_switch_applied(selected, started)
 }
 
 pub fn select_output(factory: &PeerConnectionFactory, choice: &DeviceChoice) -> bool {
@@ -437,6 +433,9 @@ pub fn select_output(factory: &PeerConnectionFactory, choice: &DeviceChoice) -> 
 pub fn select_output_index(factory: &PeerConnectionFactory, index: u16) -> bool {
     start_playout_with_retry(|| {
         factory.stop_playout();
+        // With no speakers at join, the ADM starts in synthetic mode. Switch
+        // after stopping so that enabling it cannot start the wrong endpoint.
+        factory.set_adm_playout_enabled(true);
         let selected = factory.set_playout_device(index);
         let started = factory.init_playout() && factory.start_playout();
         (selected, started)

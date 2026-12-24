@@ -72,6 +72,7 @@ impl ConversationView {
         };
         let first_unread = self.first_unread_id(&selection, cx);
         let posts_new_after = self.channel_read_until(&selection, cx);
+        self.pending_panel_jump = None;
         self.current = Some(Current {
             loaded_limit: open_limit(&selection),
             selection,
@@ -100,6 +101,7 @@ impl ConversationView {
             changed_while_opening: false,
         });
         let state = self.app.read(cx);
+        self.last_channel_post_order = self.channel_post_order(cx);
         self.opened_offline = state.engine.is_none() && !state.mode.demo;
         self.refresh_agent_runs(cx);
         self.refresh_reaction_pills(cx);
@@ -141,7 +143,7 @@ impl ConversationView {
             composer.set_conversation(&conversation_id, window, cx);
         });
         self.sync_reply_composer(window, cx);
-        if self.in_feed() {
+        if self.in_feed() && !self.threaded_channel(cx) {
             window.focus(&self.focus_handle, cx);
         } else if !self.draft_active {
             self.composer
@@ -157,6 +159,25 @@ impl ConversationView {
         // A meeting panel must not consume navigation meant for the main window.
         if self.pinned_thread.is_none() {
             self.apply_pending_jump(cx);
+        } else if let Some(target) = self
+            .current
+            .as_mut()
+            .and_then(|c| c.pending_reply_jump.take())
+        {
+            self.reveal_thread_target(target, cx);
+        }
+    }
+
+    pub(super) fn reveal_thread_target(&mut self, target: String, cx: &mut Context<Self>) {
+        if !self.is_opening() && self.rows.borrow().iter().any(|r| r.key() == target) {
+            self.reveal_row(target.clone(), target, cx);
+        } else if let Some(current) = self.current.as_mut() {
+            current.pending_reply_jump = Some(target);
+            if !current.opening
+                && let Some(root) = self.pinned_thread.clone()
+            {
+                self.refresh_thread(root, cx);
+            }
         }
     }
     /// Shows the loading skeleton when the opened conversation's rows take longer than
@@ -393,6 +414,27 @@ impl ConversationView {
             return;
         };
         let conversation_id = jump.selection.conversation_id();
+        if self.threaded_channel(cx) && matches!(jump.selection, Selection::Channel(_)) {
+            let cached = self
+                .app
+                .read(cx)
+                .store
+                .messages_by_id(conversation_id, std::slice::from_ref(&jump.message_id))
+                .ok()
+                .and_then(|mut rows| rows.remove(&jump.message_id));
+            if let Some(root) = jump
+                .root_message_id
+                .as_ref()
+                .filter(|id| !id.is_empty())
+                .cloned()
+                .or_else(|| cached.map(|m| m.reply_to_id.unwrap_or(m.message_id)))
+            {
+                self.pane = ChannelPane::Posts;
+                self.pending_panel_jump = Some((root, jump.message_id));
+                cx.notify();
+                return;
+            }
+        }
         if let (Selection::Channel(_), Some(root_id)) = (&jump.selection, jump.root_message_id)
             && !root_id.is_empty()
             && root_id != jump.message_id
@@ -1014,6 +1056,21 @@ impl ConversationView {
                 }
             }
         }
+        if in_feed && plan.channel_post_order == ChannelPostOrder::Threads {
+            let mut previous_day = None;
+            let mut marked_unread = false;
+            for row in &mut rows {
+                let Row::Post(post) = row else { continue };
+                let root = &mut post.root;
+                let day = context.offset.at(root.created_at).date_naive();
+                root.day_header = (previous_day != Some(day))
+                    .then(|| crate::format::day_label(day, context.today));
+                previous_day = Some(day);
+                root.time = crate::rows::clock_label(root.created_at, context.offset);
+                root.new_marker = post.is_new && !marked_unread;
+                marked_unread |= post.is_new;
+            }
+        }
         if let Some(unread_id) = &first_unread {
             for row in rows.iter_mut() {
                 if let Row::Message(message) = row
@@ -1571,6 +1628,15 @@ impl ConversationView {
         .detach();
     }
     pub(super) fn mark_read(&mut self, trigger: ReadTrigger, cx: &mut Context<Self>) {
+        if self.window_active
+            && !self.covered
+            && !self.draft_active
+            && self.pinned_thread.is_none()
+            && let (Some(channel), Some(root)) = (self.conversation_id(), self.open_thread_root())
+        {
+            self.app
+                .update(cx, |s, cx| s.read_followed_thread(&channel, &root, cx));
+        }
         // Viewing one meeting must not mark the whole channel read.
         if self.draft_active || self.pinned_thread.is_some() {
             return;

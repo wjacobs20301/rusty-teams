@@ -48,7 +48,10 @@ A nightly updates to newer nightlies and then to the next release. Homebrew inst
 <summary><b>Chats and channels</b></summary>
 
 - Pin order, chat folders, hidden teams, Muted and Meeting chats sections
-- Channel posts as in Teams: one card per post, latest replies, inline reply, posts with a subject
+- **Settings > Chats and channels > Channel layout** controls how channels appear on this device. Threads shows new messages at the bottom and opens replies in a side panel. Posts keeps subject lines, inline replies and a choice of newest or oldest activity first.
+- Open a channel before visiting **Settings > Chats and channels** to set **My layout for this channel**. Choose **Use app default** to clear the override. This leaves the [shared Teams layout](https://support.microsoft.com/en-us/teams/teams-channels/choose-your-channel-layout-in-microsoft-teams) unchanged. Replies go to the thread. Teams also offers [posting a reply to both the thread and channel](https://support.microsoft.com/en-us/teams/teams-channels/send-or-reply-to-a-channel-message-in-microsoft-teams), which Rusty Teams does not yet support.
+- Select **Follow** in a thread, then use **Chat > Quick views > Followed threads** to see recent replies or filter to unread threads. Opening one clears its unread marker. Follows are stored locally for each organization. Automatic follows use recently cached channel messages, including participation, mentions and replies to your posts. [Teams followed threads](https://support.microsoft.com/en-us/teams/teams-channels/follow-threads-in-microsoft-teams) on other devices are separate.
+- If a send was interrupted and a matching message may already have arrived, check the conversation before using **Retry** or deleting the pending copy. The offline banner shows pending and failed counts.
 - Channel tabs, Shared tab, per-channel notifications
 - Read receipts, typing indicator, presence, own status and status message
 - Activity feed for messages, @mentions and reactions
@@ -118,6 +121,17 @@ After each call, a pseudonymized call report is saved to the app data folder `ca
 | Sign-in | Embedded WebView2 | Your browser, headless | Your browser, headless |
 | Tray | Yes | StatusNotifierItem | Menu bar |
 | Updates | Download in the background, restart when idle | Asks, when installed under `~/.local`. Flatpak does not check | Opens the release page |
+
+<details>
+<summary><b>App icons and system notifications</b></summary>
+
+- **Settings and more > Open second profile** uses the named profile `--account secondary` in a separate instance. From a named profile, **Open default profile** brings back the original instance. **Switch account** still restarts sign-in.
+- **Settings > Appearance and accessibility** includes **Reduce motion** and one-click presets for the color scheme, font and matching icon. Presets keep your theme and zoom.
+- In **Settings > Appearance and accessibility**, **App icon** defaults to **Match color scheme**. Custom schemes use the closer of the two accent colors. Choose **Rusty Teams** or **Blue** to keep the same icon across schemes. On macOS the running Dock icon changes. Finder and pinned Windows shortcuts keep the packaged artwork.
+- In **Settings > Notifications and activity**, turn on **Use system notifications for messages** and send a test. Linux uses the desktop service by default. On macOS, launch the packaged `.app` and allow notifications when prompted. You can review permissions in **System Settings > Notifications > Rusty Teams**.
+- **Show the unread count on the app icon** works independently of banners. It controls the Windows taskbar badge, compatible Linux launchers and the macOS Dock and menu bar. To see the menu bar item, enable **Settings > General > Show icon in the tray**. **Test badge** requests a count of 1 for four seconds, then restores the current count without changing any read state.
+
+</details>
 
 <details>
 <summary><b>Sign-in on Linux and macOS</b></summary>

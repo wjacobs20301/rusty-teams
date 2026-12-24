@@ -1229,6 +1229,13 @@ pub fn thread_list_rows(
         .collect();
     let mut threads = group_threads(records);
     match order {
+        ChannelPostOrder::Threads => {
+            threads.sort_by_key(|thread| {
+                records_by_id
+                    .get(thread.root_id.as_str())
+                    .map(|root| root.created_at)
+            });
+        }
         ChannelPostOrder::NewestFirst => {
             threads.sort_by_key(|thread| std::cmp::Reverse(last_activity(thread, &records_by_id)));
         }
@@ -1267,7 +1274,7 @@ pub fn thread_list_rows(
             ChannelPostOrder::NewestFirst => {
                 rows.push(Row::LoadOlder);
             }
-            ChannelPostOrder::OldestFirst => {
+            ChannelPostOrder::OldestFirst | ChannelPostOrder::Threads => {
                 rows.insert(0, Row::LoadOlder);
             }
         }
@@ -1291,6 +1298,12 @@ pub fn place_local_rows(rows: &mut Vec<Row>, local: Vec<MessageRow>, order: Chan
             .iter()
             .position(|row| matches!(row, Row::Post(post) if post.root.key == root_id));
         if let Some(position) = position {
+            if order == ChannelPostOrder::Threads {
+                if let Row::Post(post) = &mut rows[position] {
+                    post.replies.push(message);
+                }
+                continue;
+            }
             let mut row = rows.remove(position);
             if let Row::Post(post) = &mut row {
                 post.replies.push(message);
@@ -1873,6 +1886,24 @@ mod tests {
         let mut reply = record(id, Some(root), hour, 6);
         reply.sender_name = Some(sender.into());
         reply
+    }
+
+    #[test]
+    fn threaded_channel_keeps_roots_in_place_when_replies_arrive() {
+        let records = vec![
+            record("r1", None, 8, 6),
+            record("r2", None, 9, 6),
+            record("x1", Some("r1"), 11, 6),
+        ];
+        let mut rows = thread_list_rows(&records, &context(), true, ChannelPostOrder::Threads);
+        assert!(matches!(rows[0], Row::LoadOlder));
+        assert_eq!(keys(&rows[1..]), vec!["r1", "r2"]);
+        let Row::Post(post) = &rows[1] else { panic!() };
+        let mut local = post.replies[0].clone();
+        local.reply_root = Some("r1".into());
+        place_local_rows(&mut rows, vec![local], ChannelPostOrder::Threads);
+        assert_eq!(keys(&rows[1..]), vec!["r1", "r2"]);
+        assert!(matches!(&rows[1], Row::Post(p) if p.replies.len() == 2));
     }
 
     #[test]

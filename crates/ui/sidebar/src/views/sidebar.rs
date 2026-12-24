@@ -69,7 +69,8 @@ const SECTION_GAP: f32 = 4.;
 const QUICK_VIEWS_SECTION_ID: &str = "quick-views";
 const QUICK_ROW_HEIGHT: f32 = 32.;
 const QUICK_ICON_SIZE: f32 = 18.;
-const QUICK_VIEWS: [(QuickView, &str); 3] = [
+const QUICK_VIEWS: [(QuickView, &str); 4] = [
+    (QuickView::FollowedThreads, "reply"),
     (QuickView::Mentions, "alternate_email"),
     (QuickView::Drafts, "edit_note"),
     (QuickView::Saved, "bookmark"),
@@ -1159,6 +1160,11 @@ impl SidebarView {
             );
         if collapsed {
             for (view, glyph) in QUICK_VIEWS {
+                if view == QuickView::FollowedThreads
+                    && !self.state.read(cx).mode.capabilities().teams_and_channels
+                {
+                    continue;
+                }
                 header =
                     header.child(self.quick_view_shortcut(view, glyph, open_view == Some(view)));
             }
@@ -1172,6 +1178,11 @@ impl SidebarView {
         let mut height = SECTION_GAP + SECTION_HEIGHT;
         if !collapsed {
             for (view, glyph) in QUICK_VIEWS {
+                if view == QuickView::FollowedThreads
+                    && !self.state.read(cx).mode.capabilities().teams_and_channels
+                {
+                    continue;
+                }
                 section =
                     section.child(self.quick_view_row(view, glyph, open_view == Some(view), cx));
                 height += QUICK_ROW_HEIGHT;
@@ -1226,12 +1237,17 @@ impl SidebarView {
             .when(selected, |row| row.bg(theme::surface_raised()))
             .when(!selected, |row| row.hover(|row| row.bg(theme::row_hover())))
             .child(symbol(glyph, QUICK_ICON_SIZE, theme::text_soft()))
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(theme::text())
-                    .child(view.title()),
-            )
+            .child(div().text_size(px(13.)).text_color(theme::text()).child(
+                if view == QuickView::FollowedThreads && self.state.read(cx).unread_threads() > 0 {
+                    format!(
+                        "{} ({})",
+                        view.title(),
+                        self.state.read(cx).unread_threads()
+                    )
+                } else {
+                    view.title()
+                },
+            ))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.state
                     .update(cx, |state, cx| state.open_quick_view(view, cx));
@@ -2810,7 +2826,12 @@ mod tests {
         unique.sort();
         unique.dedup();
         assert_eq!(unique.len(), QUICK_VIEWS.len());
-        for view in [QuickView::Mentions, QuickView::Drafts, QuickView::Saved] {
+        for view in [
+            QuickView::FollowedThreads,
+            QuickView::Mentions,
+            QuickView::Drafts,
+            QuickView::Saved,
+        ] {
             assert!(ids.contains(&quick_view_button_id(view).to_string()));
             assert_eq!(quick_view_selector(view), format!("quick-view/{view:?}"));
         }

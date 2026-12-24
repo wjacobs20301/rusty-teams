@@ -220,6 +220,9 @@ settings:
     scheduled_now: "Geplande pauze actief"
     end_manual: "Handmatige pauze beëindigen"
     schedule_error: "Kan de wekelijkse pauze niet opslaan."
+    system_notifications: Systeemmeldingen gebruiken voor berichten
+    system_notifications_detail: Sta meldingen toe in de systeeminstellingen en stuur hieronder een test.
+    unread_badge: Aantal ongelezen berichten op het pictogram tonen
     flash_taskbar: Taakbalk laten knipperen bij meldingen
     flash_taskbar_detail: Bij nieuwe berichten, tot je het venster opent
     play_sounds: Geluiden afspelen bij meldingen
@@ -241,6 +244,14 @@ settings:
     teams_channels: Teams en kanalen
     show_preview: Berichtvoorbeeld tonen
   appearance:
+    motion: "Minder beweging"
+    motion_detail: "Beperk animaties ook als systeemanimaties aanstaan."
+    presets: "Voorinstellingen"
+    presets_detail: "Pas kleuren, lettertype en bijpassend pictogram toe. Behoud thema en zoom."
+    app_icon: App-pictogram
+    app_icon_detail: Volg het kleurenschema of kies een vast pictogram.
+    app_icon_auto: Automatisch
+    app_icon_blue: Blauw
     color_scheme: Kleurenschema
     color_scheme_detail: De kleuren voor Rusty Teams
     theme: Thema
@@ -268,6 +279,14 @@ settings:
       detail: Kalenderweken, maanden en datumkiezers beginnen op deze dag
       auto: "Automatisch (%{day})"
   chats:
+    channel_default: "Appstandaard"
+    channel_override: "Mijn indeling voor dit kanaal"
+    channel_oldest_first: "Oudste eerst"
+    channel_post_order: "Volgorde van posts"
+    channel_newest_first: "Nieuwste eerst"
+    channel_threads: "Gesprekken"
+    channel_posts_detail: "Gesprekken tonen op dit apparaat nieuwe berichten onderaan en antwoorden rechts."
+    channel_posts: "Kanaalindeling"
     customize_view: "Weergave aanpassen"
     viewing_chats_channels: "Chats en kanalen weergeven"
     viewing_chats_channels_detail: "Kies hoe chats, teams en kanalen worden weergegeven in de zijbalk."
@@ -347,6 +366,17 @@ tray:
   notifications: Meldingen
   mute_sound: Geluid dempen
 notify:
+  delivery_app: "Banners in de app."
+  delivery_system: "Systeemmeldingen gekozen. Stuur een test."
+  delivery_off: "Meldingen staan uit. De test negeert berichtregels."
+  delivery_bundle: "Open de geïnstalleerde Rusty Teams.app voor systeemmeldingen."
+  delivery_denied: "Meldingen geblokkeerd. Sta Rusty Teams toe in Systeeminstellingen → Meldingen."
+  delivery_accepted: "macOS heeft de melding geaccepteerd. Focus kan banners verbergen."
+  delivery_error: "macOS weigerde de melding. Controleer Systeeminstellingen → Meldingen."
+  badge_test: "Badge op appicoon"
+  badge_button: "Badge testen"
+  badge_running: "Test van vier seconden…"
+  badge_detail: "Toont vier seconden lang 1 op ondersteunde desktops zonder de leesstatus te wijzigen."
   mark_read: Markeren als gelezen
   reply: Beantwoorden
   decline: Weigeren
@@ -752,6 +782,7 @@ auth:
     cannot_reach: Teams is niet bereikbaar, er wordt opnieuw geprobeerd
     personal_account_unsupported: Persoonlijke Microsoft-accounts worden nog niet ondersteund. Meld je aan met een werk- of schoolaccount. De app controleert dit eens per minuut opnieuw.
   banner:
+    unsent: "%{pending} in afwachting · %{failed} te controleren"
     connecting: Verbinden...
     reconnecting: Opnieuw verbinden...
     offline: Er is iets misgegaan bij het verbinden met Teams. Verbind opnieuw om het gesprek voort te zetten.
@@ -765,6 +796,8 @@ shell:
   settings_and_more: Instellingen en meer
   show_apps: Apps weergeven
 status_menu:
+  open_second: "Tweede profiel openen"
+  open_default: "Standaardprofiel openen"
   guest_org: "%{name} (Gast)"
   org_live_blocked: Geen meldingen van deze organisatie. Het netwerk van je organisatie blokkeert ze. Schakel over om nieuwe berichten te zien.
   view_account: Account bekijken
@@ -835,6 +868,13 @@ sidebar:
     meetings: Vergaderingschats
     muted: Gedempt
   quick_view:
+    threads: "Gevolgde threads"
+    threads_empty: "Volg een kanaalthread om hier antwoorden te zien."
+    caught_up: "Geen ongelezen threads."
+    unread_only: "Alleen ongelezen"
+    show_all: "Alles tonen"
+    follow: "Volgen"
+    unfollow: "Niet meer volgen"
     mentions: Vermeldingen
     drafts: Concepten
     saved: Opgeslagen
@@ -888,3 +928,6 @@ shared_tab:
   copy_links: "Koppelingen kopiëren (%{count})"
 attachments:
   files_external: Bestanden kunnen niet worden verzonden in chats met mensen buiten je organisatie.
+state:
+  outbox:
+    check_delivery: "Bezorging onzeker. Controleer het gesprek voordat je het opnieuw probeert."

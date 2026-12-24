@@ -177,7 +177,6 @@ pub struct NotificationCenter {
     desktop_published: HashSet<String>,
     #[cfg(target_os = "linux")]
     desktop_history: super::desktop_history::DesktopHistory,
-    #[cfg(target_os = "linux")]
     desktop_targets: super::desktop_targets::DesktopTargets,
     #[cfg(target_os = "linux")]
     desktop_withdraw: Vec<String>,
@@ -188,6 +187,8 @@ pub struct NotificationCenter {
     desktop_avatar_cache: HashMap<String, (u64, NotificationImage)>,
     last_tray_presence: Option<TrayPresence>,
     app_icon: AppIcon,
+    badge_test: Option<Instant>,
+    native_status: Option<&'static str>,
     shown_badge: Option<Badge>,
     shown_mention_dot: bool,
     animations: bool,
@@ -203,6 +204,18 @@ pub struct NotificationCenter {
     waker: Arc<Waker>,
 }
 
+// A response can outlive the app that posted it. Never apply an old
+// notification action to a recycled toast ID in a new process.
+fn native_prefix() -> &'static str {
+    static PREFIX: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PREFIX.get_or_init(|| {
+        format!(
+            "rusty-message-{}-{}-",
+            std::process::id(),
+            chrono::Utc::now().timestamp_micros()
+        )
+    })
+}
 impl NotificationCenter {
     pub fn new(
         app: Entity<AppState>,
@@ -212,7 +225,7 @@ impl NotificationCenter {
     ) -> Self {
         let mut settings = settings::load(&app.read(cx).store);
         settings.account = app.read(cx).account_chat_settings().notifications;
-        let app_icon = active_appearance::current(cx).app_icon;
+        let app_icon = active_appearance::current(cx).app_icon();
         let initial_presence = tray_presence_from(&app.read(cx), false);
         let (waker, mut wakes) = wake::channel();
         let tray = if app.read(cx).mode.demo || !settings.show_in_tray {
@@ -223,7 +236,7 @@ impl NotificationCenter {
         let last_tray_presence = tray.as_ref().map(|_| initial_presence);
         platform::set_window_icon(window, app_icon.png());
         let appearance_observation = cx.observe_global::<ActiveAppearance>(|this, cx| {
-            this.apply_app_icon(active_appearance::current(cx).app_icon, cx)
+            this.apply_app_icon(active_appearance::current(cx).app_icon(), cx)
         });
         let locale_observation = cx.observe_global::<ActiveLocale>(|this, cx| {
             // Locale changes the presence title; force a tray sync.
@@ -249,7 +262,52 @@ impl NotificationCenter {
         });
         let proposal_observation =
             agent_api::handle(cx).map(|api| cx.observe(&api, |this, _, cx| this.on_proposals(cx)));
-        let center = NotificationCenter {
+        #[cfg(target_os = "linux")]
+        let system_notifications = settings.system_notifications;
+        #[cfg(windows)]
+        cx.set_app_identity("RustyTeams.Desktop", "Rusty Teams");
+        let this = cx.weak_entity();
+        cx.on_system_notification_response(move |response, cx| {
+            let Some(id) = response
+                .tag
+                .strip_prefix(native_prefix())
+                .and_then(|s| s.parse::<u64>().ok())
+            else {
+                return;
+            };
+            let _ = this.update(cx, |center, cx| {
+                if let Some(status) = match response.action_id.as_deref() {
+                    Some("rusty:denied") => Some("notify.delivery_denied"),
+                    Some("rusty:error") => Some("notify.delivery_error"),
+                    Some("rusty:accepted") => Some("notify.delivery_accepted"),
+                    _ => None,
+                } {
+                    center.native_status = Some(status);
+                    cx.notify();
+                    return;
+                }
+                if let Some(target) = center.desktop_targets.get(id).cloned()
+                    && target.conversation_id != "test-notification"
+                {
+                    if response.action_id.as_deref() == Some("mark-read") {
+                        let source = target.source.as_ref().unwrap_or(&center.app).clone();
+                        if target.is_channel {
+                            source.update(cx, |state, cx| {
+                                state.mark_channel_read(&target.conversation_id, cx)
+                            });
+                        } else {
+                            center.mark_conversation_read(&target.conversation_id, &source, cx);
+                        }
+                        center.withdraw_native(Some((&target.conversation_id, &source)), cx);
+                    } else {
+                        center.open_target(target, cx);
+                    }
+                } else {
+                    center.raise_main_window(cx);
+                }
+            });
+        });
+        let mut center = NotificationCenter {
             started_at: Utc::now(),
             tick_report: TickReport::new(Instant::now()),
             known_proposals: HashSet::new(),
@@ -277,15 +335,9 @@ impl NotificationCenter {
             unread_mentions: HashSet::new(),
             tray,
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            launcher_badge: (!app.read(cx).mode.demo).then(|| {
-                platform::LauncherBadge::start(Self::badge_count(
-                    app.read(cx),
-                    activity.read(cx),
-                    cx,
-                ))
-            }),
+            launcher_badge: (!app.read(cx).mode.demo).then(|| platform::LauncherBadge::start(0)),
             #[cfg(target_os = "linux")]
-            desktop: if app.read(cx).mode.demo {
+            desktop: if app.read(cx).mode.demo || !system_notifications {
                 None
             } else {
                 DesktopNotifications::start(waker.clone())
@@ -298,7 +350,6 @@ impl NotificationCenter {
             desktop_published: HashSet::new(),
             #[cfg(target_os = "linux")]
             desktop_history: Default::default(),
-            #[cfg(target_os = "linux")]
             desktop_targets: Default::default(),
             #[cfg(target_os = "linux")]
             desktop_withdraw: Vec::new(),
@@ -308,6 +359,8 @@ impl NotificationCenter {
             desktop_avatar_cache: HashMap::new(),
             last_tray_presence,
             app_icon,
+            badge_test: None,
+            native_status: None,
             shown_badge: None,
             shown_mention_dot: false,
             animations: platform::animations_enabled(),
@@ -321,6 +374,7 @@ impl NotificationCenter {
             _agent_subscription: agent_subscription,
             waker: Arc::new(waker),
         };
+        center.refresh_badge(cx);
         single_instance::wake_on_command(&center.waker);
         cx.spawn(async move |this, cx| {
             let mut delay = TICK;
@@ -508,8 +562,28 @@ impl NotificationCenter {
     pub fn update_settings(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Settings)) {
         let previous = self.settings.sounds.clone();
         let was_off = self.settings.all_off;
+        let used_system = self.settings.system_notifications;
         change(&mut self.settings);
         settings::save(&self.app.read(cx).store, &self.settings);
+        if (used_system && !self.settings.system_notifications)
+            || (!was_off && self.settings.all_off)
+        {
+            self.withdraw_native(None, cx);
+        }
+        #[cfg(target_os = "linux")]
+        if used_system != self.settings.system_notifications && !self.demo_mode {
+            // Close the old presentation before switching backends.
+            for id in self.stack.ids() {
+                self.stack.remove(id);
+                self.close_window(id, cx);
+            }
+            self.sync_pill(None, self.work_area(cx), cx);
+            self.reset_desktop();
+            if self.settings.system_notifications {
+                self.desktop = DesktopNotifications::start((*self.waker).clone());
+            }
+            self.sync_windows(cx);
+        }
         if self.settings.all_off != was_off {
             if self.settings.all_off
                 && let Some(native) = self.main_native
@@ -530,6 +604,7 @@ impl NotificationCenter {
             self.sync_ring_tone(ringing, cx);
         }
         self.show_in_tray(self.settings.show_in_tray, cx);
+        self.refresh_badge(cx);
         self.sync_tray(cx);
         if self.settings.sounds != previous {
             let updated = self.settings.sounds.clone();
@@ -646,7 +721,10 @@ impl NotificationCenter {
                 // The quiet call banner warns while a call is in progress.
                 cx.notify();
             }
-            AppEvent::Sidebar if *source != self.app => self.on_listed_chats(source, cx),
+            AppEvent::Sidebar if *source != self.app => {
+                self.on_listed_chats(source, cx);
+                self.reconcile_native(cx);
+            }
             _ if *source != self.app => {}
             AppEvent::Selection => self.on_selection(cx),
             AppEvent::Sidebar => {
@@ -683,6 +761,16 @@ impl NotificationCenter {
         true
     }
 
+    fn withdraw_native(&mut self, conversation: Option<(&str, &Entity<AppState>)>, cx: &App) {
+        // The Linux daemon tracks its own history and action targets.
+        if cfg!(target_os = "linux") && !self.demo_mode {
+            return;
+        }
+        for id in self.desktop_targets.withdraw(conversation) {
+            cx.dismiss_system_notification(&format!("{}{id}", native_prefix()));
+        }
+    }
+
     fn on_selection(&mut self, cx: &mut Context<Self>) {
         let selected = self
             .app
@@ -691,6 +779,7 @@ impl NotificationCenter {
             .as_ref()
             .map(|selection| selection.conversation_id().to_owned());
         if let Some(conversation_id) = selected {
+            self.withdraw_native(Some((&conversation_id, &self.app.clone())), cx);
             self.unread_mentions.remove(&conversation_id);
             self.stack.remove_conversation(&conversation_id);
             self.urgent_repeats.stop_conversation(&conversation_id);
@@ -874,6 +963,50 @@ impl NotificationCenter {
             } else {
                 self.play_notification_sound(cx);
             }
+        }
+        // Linux has its own D-Bus backend with inline replies. Demo messages
+        // stay local except when the user explicitly sends a test.
+        let test = incoming.conversation_id == "test-notification";
+        let native = if self.demo_mode {
+            test
+        } else {
+            cfg!(any(windows, target_os = "macos"))
+        };
+        #[cfg(target_os = "macos")]
+        let native = native && platform::is_bundled();
+        if self.settings.system_notifications
+            && native
+            && let Some(model) = self.stack.remove(outcome.id)
+        {
+            self.withdraw_native(Some((&model.conversation_id, &source)), cx);
+            let text = describe(&model, shows_preview(&self.settings));
+            self.desktop_targets.remember(
+                model.id,
+                super::desktop_targets::DesktopTarget {
+                    seen_unread: sidebar_unread(&source.read(cx).sidebar, &model.conversation_id)
+                        == Some(true),
+                    conversation_id: model.conversation_id,
+                    message_id: model.message_id,
+                    org: model.org,
+                    source: model.source,
+                    is_channel: matches!(model.kind, ChatKind::Channel { .. }),
+                    proposal_id: None,
+                },
+            );
+            cx.show_system_notification(SystemNotification {
+                tag: format!("{}{}", native_prefix(), model.id).into(),
+                title: text.title.into(),
+                body: text.preview.into(),
+                actions: if test {
+                    Vec::new()
+                } else {
+                    vec![SystemNotificationAction {
+                        id: "mark-read".into(),
+                        label: tr("notify.mark_read").into(),
+                    }]
+                },
+            });
+            return;
         }
         if let Some(user_id) = incoming.sender_id.clone() {
             source.update(cx, |state, cx| state.request_avatars(vec![user_id], cx));
@@ -1187,6 +1320,18 @@ fn call_cards_while_desktop_connected(toasts: &[(CallToast, f32)]) -> Vec<(CallT
 }
 
 impl NotificationCenter {
+    #[cfg(target_os = "linux")]
+    fn reset_desktop(&mut self) {
+        self.desktop = None;
+        self.desktop_actions = false;
+        self.desktop_published.clear();
+        self.desktop_close.clear();
+        self.desktop_withdraw.clear();
+        self.desktop_clear_history = false;
+        self.desktop_history = Default::default();
+        self.desktop_targets = Default::default();
+    }
+
     #[cfg(target_os = "linux")]
     fn desktop_supports_actions(&self) -> bool {
         self.desktop
@@ -1732,14 +1877,7 @@ impl NotificationCenter {
             .as_ref()
             .is_some_and(DesktopNotifications::failed)
         {
-            self.desktop = None;
-            self.desktop_actions = false;
-            self.desktop_published.clear();
-            self.desktop_close.clear();
-            self.desktop_withdraw.clear();
-            self.desktop_clear_history = false;
-            self.desktop_history = Default::default();
-            self.desktop_targets = Default::default();
+            self.reset_desktop();
             needs_sync = true;
         } else {
             let actions = self.desktop_supports_actions();
@@ -2057,6 +2195,7 @@ impl NotificationCenter {
                 self.desktop_targets.remember(
                     toast.id,
                     super::desktop_targets::DesktopTarget {
+                        seen_unread: false,
                         conversation_id: toast.conversation_id.clone(),
                         message_id: toast.message_id.clone(),
                         org: toast.org.clone(),
@@ -2314,7 +2453,11 @@ impl NotificationCenter {
             return;
         }
         self.app_icon = icon;
-        let mention = !self.unread_mentions.is_empty();
+        #[cfg(target_os = "linux")]
+        if !self.demo_mode {
+            active_appearance::show_app_icon_on_desktop(cx);
+        }
+        let mention = self.show_mention_dot();
         if let Some(tray) = &mut self.tray {
             tray.set_app_icon(icon.png(), mention);
         }
@@ -2328,7 +2471,7 @@ impl NotificationCenter {
             self.tray = None;
             self.last_tray_presence = None;
         } else if self.tray.is_none() && !self.demo_mode {
-            let presence = tray_presence_from(self.app.read(cx), !self.unread_mentions.is_empty());
+            let presence = tray_presence_from(self.app.read(cx), self.show_mention_dot());
             self.tray = Tray::new(presence, self.app_icon.png(), (*self.waker).clone());
             self.last_tray_presence = None;
         }
@@ -2340,11 +2483,15 @@ impl NotificationCenter {
         }
     }
 
+    fn show_mention_dot(&self) -> bool {
+        self.settings.unread_badge && !self.unread_mentions.is_empty()
+    }
+
     fn sync_tray(&mut self, cx: &App) {
         let Some(tray) = &self.tray else {
             return;
         };
-        let presence = tray_presence_from(self.app.read(cx), !self.unread_mentions.is_empty());
+        let presence = tray_presence_from(self.app.read(cx), self.show_mention_dot());
         if self.last_tray_presence.as_ref() == Some(&presence) {
             return;
         }
@@ -2357,12 +2504,80 @@ impl NotificationCenter {
             &state.sidebar,
             activity.feed(),
             state.directory.section_settings.adaptive_rail(),
-        ) + crate::agent_api::unseen_proposal_count(cx)
+        ) + state.unread_threads()
+            + crate::agent_api::unseen_proposal_count(cx)
+    }
+
+    fn reconcile_native(&mut self, cx: &App) {
+        if cfg!(target_os = "linux") {
+            return;
+        }
+        for id in self.desktop_targets.read_since(|target| {
+            let state = target.source.as_ref()?.read(cx);
+            sidebar_unread(&state.sidebar, &target.conversation_id)
+        }) {
+            cx.dismiss_system_notification(&format!("{}{id}", native_prefix()));
+        }
+    }
+
+    pub fn delivery_status(&self) -> String {
+        if self.settings.all_off {
+            return tr("notify.delivery_off");
+        }
+        if !self.settings.system_notifications {
+            return tr("notify.delivery_app");
+        }
+        #[cfg(target_os = "macos")]
+        if !platform::is_bundled() {
+            return tr("notify.delivery_bundle");
+        }
+        if let Some(key) = self.native_status {
+            return tr(key);
+        }
+        #[cfg(target_os = "linux")]
+        if !self.demo_mode && self.desktop.is_none() {
+            return tr("notify.delivery_app");
+        }
+        tr("notify.delivery_system")
+    }
+
+    pub fn test_badge(&mut self, cx: &mut Context<Self>) {
+        let started = Instant::now();
+        self.badge_test = Some(started);
+        self.refresh_badge(cx);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            this.update(cx, |center, cx| {
+                if center.badge_test == Some(started) {
+                    center.badge_test = None;
+                    center.refresh_badge(cx);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub fn testing_badge(&self) -> bool {
+        self.badge_test.is_some()
     }
 
     fn refresh_badge(&mut self, cx: &mut Context<Self>) {
         let state = self.app.read(cx);
-        let count = Self::badge_count(state, self.activity.read(cx), cx);
+        self.reconcile_native(cx);
+        let count = if self.testing_badge() {
+            1
+        } else if self.settings.unread_badge {
+            Self::badge_count(state, self.activity.read(cx), cx)
+        } else {
+            0
+        };
+        #[cfg(target_os = "macos")]
+        if let Some(tray) = &self.tray {
+            tray.set_unread_count(count);
+        }
         // The dock needs the full count even when the rendered badge stays at "9+".
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(launcher) = &self.launcher_badge {
@@ -2387,7 +2602,7 @@ impl NotificationCenter {
             self.withdraw_desktop(withdraw);
         }
         let badge = badge_for(count);
-        let mention_dot = !self.unread_mentions.is_empty();
+        let mention_dot = self.show_mention_dot();
         if badge == self.shown_badge && mention_dot == self.shown_mention_dot {
             return;
         }
@@ -2629,7 +2844,6 @@ impl NotificationCenter {
         self.open_target(target, cx);
     }
 
-    #[cfg(target_os = "linux")]
     fn open_target(
         &mut self,
         target: super::desktop_targets::DesktopTarget,
@@ -3004,6 +3218,22 @@ fn popup_options(slot: Slot, area: WorkArea) -> WindowOptions {
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     }
+}
+
+fn sidebar_unread(sidebar: &Sidebar, id: &str) -> Option<bool> {
+    sidebar
+        .chats
+        .iter()
+        .find(|chat| chat.id == id)
+        .map(|chat| chat.unread)
+        .or_else(|| {
+            sidebar
+                .teams
+                .iter()
+                .flat_map(|team| &team.channels)
+                .find(|channel| channel.id == id)
+                .map(|channel| channel.unread)
+        })
 }
 
 pub fn unread_conversation_ids(sidebar: &Sidebar) -> HashSet<&str> {

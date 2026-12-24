@@ -3720,6 +3720,29 @@ pub(crate) mod frames {
     // Devices opens a camera preview; the effects worker schedules onto the
     // deterministic test scheduler and trips "Your test is not deterministic".
     #[gpui_kit::test]
+    fn channel_layout_cards_switch_and_remember_post_order(cx: &mut TestAppContext) {
+        use crate::chat_settings_actions::ChannelPostOrder;
+        let (handle, state) = mount_with(cx, true);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1440.), px(1000.)));
+        visual.update(|_, cx| {
+            state.update(cx, |state, cx| {
+                state.set_channel_post_order(ChannelPostOrder::OldestFirst, cx);
+                state.open_settings(SettingsSection::Chats, cx);
+            })
+        });
+        for (id, expected) in [
+            ("settings-layout-threads", ChannelPostOrder::Threads),
+            ("settings-layout-posts", ChannelPostOrder::OldestFirst),
+        ] {
+            collect(&mut visual, Some(id));
+            let card = visual.debug_bounds(id).unwrap();
+            visual.simulate_click(card.center(), Default::default());
+            visual.update(|_, cx| assert_eq!(state.read(cx).channel_post_order, expected));
+        }
+    }
+
+    #[gpui_kit::test]
     fn settings_dialog_keeps_its_inset_at_every_size(cx: &mut TestAppContext) {
         let sections: Vec<_> = SETTINGS_SECTIONS
             .into_iter()
@@ -3742,14 +3765,28 @@ pub(crate) mod frames {
     #[gpui_kit::test]
     fn settings_dialog_keeps_its_inset_in_the_teams_scheme(cx: &mut TestAppContext) {
         crate::theme::set_thread_scheme(Some("teams"));
-        check_settings_dialog(cx, &[SettingsSection::Appearance, SettingsSection::General]);
+        check_settings_dialog(
+            cx,
+            &[
+                SettingsSection::Appearance,
+                SettingsSection::General,
+                SettingsSection::Chats,
+            ],
+        );
         crate::theme::set_thread_scheme(None);
     }
 
     #[gpui_kit::test]
     fn settings_dialog_keeps_its_inset_in_the_light_theme(cx: &mut TestAppContext) {
         crate::theme::set_thread_shade(Some(crate::theme::Shade::Light));
-        check_settings_dialog(cx, &[SettingsSection::Appearance, SettingsSection::General]);
+        check_settings_dialog(
+            cx,
+            &[
+                SettingsSection::Appearance,
+                SettingsSection::General,
+                SettingsSection::Chats,
+            ],
+        );
         crate::theme::set_thread_shade(None);
     }
 
@@ -5613,11 +5650,33 @@ pub(crate) mod frames {
         visual.simulate_resize(size(px(1280.), px(800.)));
         visual.update(|_, cx| {
             state.update(cx, |state, cx| {
+                state.set_channel_post_order(
+                    crate::chat_settings_actions::ChannelPostOrder::NewestFirst,
+                    cx,
+                );
                 state.select(Selection::Channel(PINNED_CHANNEL.to_owned()), cx)
             })
         });
         collect(&mut visual, Some(awaited));
         visual
+    }
+
+    #[gpui_kit::test]
+    fn threaded_channel_keeps_the_chat_composer_at_the_bottom(cx: &mut TestAppContext) {
+        let (handle, state) = mount(cx);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        visual.update(|_, cx| {
+            state.update(cx, |state, cx| {
+                state.select(Selection::Channel(PINNED_CHANNEL.to_owned()), cx);
+            });
+        });
+        collect(&mut visual, Some("channel/threaded-composer"));
+        let timeline = visual.debug_bounds(TIMELINE_TAG).expect("channel timeline");
+        let composer = visual.debug_bounds("channel/threaded-composer").unwrap();
+        assert!(composer.top() >= timeline.bottom());
+        assert!(visual.debug_bounds(COMPOSER_BOX_TAG).is_some());
+        assert!(visual.debug_bounds(POST_CARD_TAG).is_none());
     }
 
     #[gpui_kit::test]
@@ -5629,6 +5688,10 @@ pub(crate) mod frames {
         visual.simulate_resize(size(px(1280.), px(800.)));
         visual.update(|_, cx| {
             state.update(cx, |state, cx| {
+                state.set_channel_post_order(
+                    crate::chat_settings_actions::ChannelPostOrder::NewestFirst,
+                    cx,
+                );
                 state.select(Selection::Channel(PINNED_CHANNEL.to_owned()), cx);
             });
         });

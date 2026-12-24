@@ -259,6 +259,9 @@ settings:
     behavior_never: 翻訳しない
     never_translate: 次の言語のメッセージは翻訳しない
   notifications:
+    system_notifications: メッセージにシステム通知を使用する
+    system_notifications_detail: システム設定で通知を許可し、下でテスト通知を送信してください。
+    unread_badge: アプリのアイコンに未読数を表示する
     flash_taskbar: 通知を受け取ったときにタスク バーを点滅させる
     flash_taskbar_detail: "新しいメッセージがあると、ウィンドウを開くまで点滅します"
     play_sounds: 通知時にサウンドを再生する
@@ -285,6 +288,14 @@ settings:
     show_preview_detail: "オフ: 「新しいメッセージ」のみ"
     team_mentions: "チームの @メンション"
   appearance:
+    motion: "視差効果を減らす"
+    motion_detail: "システムのアニメーションがオンでも画面の動きを抑えます。"
+    presets: "外観プリセット"
+    presets_detail: "配色、フォント、連動するアイコンを適用します。テーマとズームは維持します。"
+    app_icon: アプリアイコン
+    app_icon_detail: 配色に合わせるか、固定アイコンを選択します。
+    app_icon_auto: 配色に合わせる
+    app_icon_blue: ブルー
     color_scheme: 配色
     color_scheme_detail: Rusty Teams で使う色
     theme: テーマ
@@ -312,15 +323,19 @@ settings:
       detail: "予定表の週・月と日付の選択はこの曜日から始まります"
       auto: "自動 (%{day})"
   chats:
+    channel_default: "アプリの既定値"
+    channel_override: "このチャネルの自分用レイアウト"
+    channel_threads: "スレッド"
     customize_view: "ビューのカスタマイズ"
     viewing_chats_channels: "チャットとチャネルの表示"
     viewing_chats_channels_detail: "チャット、チーム、チャネルをサイドバーに表示する方法を選択します。"
     combined: "結合"
     separate: "個別"
-    channel_newest_first: "新しいアクティビティ順"
+    channel_post_order: "投稿の順序"
+    channel_newest_first: "新しい順"
     channel_oldest_first: "古い順"
-    channel_posts: "チャネルの投稿"
-    channel_posts_detail: "チャネルの [投稿] フィードでの投稿の並び順"
+    channel_posts: "チャネルのレイアウト"
+    channel_posts_detail: "このデバイスでは、スレッドの新着メッセージは下部に、返信は右側に表示されます。"
     density: メッセージの表示間隔
     read_receipts: 開封確認メッセージ
     message_actions: 右クリックでメッセージ アクションを表示する
@@ -486,6 +501,17 @@ tray:
   notifications: 通知
   mute_sound: サウンドをミュート
 notify:
+  delivery_app: "アプリ内バナーを使用します。"
+  delivery_system: "システム通知を選択しました。テストを送信してください。"
+  delivery_off: "通知はオフです。テストはメッセージの規則を無視します。"
+  delivery_bundle: "システム通知にはインストール済みの Rusty Teams.app を開いてください。"
+  delivery_denied: "通知がブロックされています。システム設定 → 通知で Rusty Teams を許可してください。"
+  delivery_accepted: "macOS が通知を受け付けました。集中モードではバナーが非表示になる場合があります。"
+  delivery_error: "macOS が通知を受け付けませんでした。システム設定 → 通知を確認してください。"
+  badge_test: "アプリアイコンのバッジ"
+  badge_button: "バッジをテスト"
+  badge_running: "4秒間テスト中…"
+  badge_detail: "対応環境で未読状態を変えずに4秒間「1」を表示します。"
   mark_read: 既読にする
   reply: 返信
   decline: 拒否
@@ -1260,6 +1286,7 @@ auth:
     cannot_reach: "Teams に接続できません。再試行しています"
     personal_account_unsupported: 個人用 Microsoft アカウントにはまだ対応していません。職場または学校のアカウントでサインインしてください。アプリは 1 分ごとに再確認します。
   banner:
+    unsent: "保留 %{pending} 件 · 要確認 %{failed} 件"
     connecting: 接続しています...
     reconnecting: 再接続しています...
     offline: Teams への接続中に問題が発生しました。会話を続けるには再接続してください。
@@ -1307,6 +1334,8 @@ status:
   show_when_messaged: ユーザーからメッセージが届いたときに表示する
   clear_message: メッセージを消去
 status_menu:
+  open_second: "2つ目のプロファイルを開く"
+  open_default: "既定のプロファイルを開く"
   guest_org: "%{name} (ゲスト)"
   org_sign_in: この組織で問題が発生しました。詳細を確認するには切り替えてください。
   org_live_blocked: この組織からの通知は届きません。所属組織のネットワークがブロックしています。新しいメッセージを確認するには切り替えてください。
@@ -1379,6 +1408,13 @@ sidebar:
     meetings: 会議チャット
     muted: ミュート
   quick_view:
+    threads: "フォロー中のスレッド"
+    threads_empty: "チャネルのスレッドをフォローすると返信がここに表示されます。"
+    caught_up: "未読スレッドはありません。"
+    unread_only: "未読のみ"
+    show_all: "すべて表示"
+    follow: "フォロー"
+    unfollow: "フォロー解除"
     mentions: メンション
     drafts: 下書き
     saved: 保存済み
@@ -2183,6 +2219,7 @@ state:
   viewer:
     today_time: "今日 %{time}"
   outbox:
+    check_delivery: "配信を確認できません。再試行する前に会話を確認してください。"
     unreadable: "保存したメッセージを読み込めませんでした"
   org:
     not_saved: "%{file} は保存されていません"

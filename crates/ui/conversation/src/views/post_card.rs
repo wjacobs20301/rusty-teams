@@ -580,6 +580,65 @@ fn new_post_stripe() -> Div {
         .bg(theme::accent())
 }
 
+pub fn render_channel_message(
+    post: &PostRow,
+    index: usize,
+    actions: PostActions,
+    app: &Entity<crate::app_state::AppState>,
+    cx: &App,
+) -> AnyElement {
+    let PostActions {
+        root,
+        open_reply,
+        open_thread,
+        ..
+    } = actions;
+    let message = &post.root;
+    let count = post.hidden_reply_count + post.replies.len();
+    let mut row = v_flex().w_full();
+    // Preserve the heading and artwork of posts created in the Posts layout.
+    if message.subject.is_some() || message.banner.is_some() || message.call.is_some() {
+        if let Some(day) = &message.day_header {
+            row = row.child(super::message_row::day_separator(day));
+        }
+        if message.new_marker {
+            row = row.child(super::message_row::new_marker());
+        }
+    }
+    if message.subject.is_some() || message.banner.is_some() {
+        row = row.child(message_block(
+            message,
+            index,
+            Role::Root,
+            root,
+            &app.read(cx).directory,
+            cx,
+        ));
+    } else {
+        row = row.child(super::message_row::render_message_row(
+            message, index, root, app, cx,
+        ));
+    }
+    if count > 0 || open_reply.is_some() && !message.deleted {
+        let label = if count == 0 {
+            tr("composer.reply_in_thread")
+        } else {
+            crate::rows::replies_label(count, &[])
+        };
+        row = row.child(
+            h_flex()
+                .w_full()
+                .px(px(16.))
+                .when(message.own, |bar| bar.justify_end())
+                .child(
+                    replies_link(label, index, open_thread)
+                        .debug_selector(|| "channel/thread-link".into()),
+                ),
+        );
+    }
+    row.into_any_element()
+}
+
 pub fn render_post(
     post: &PostRow,
     index: usize,

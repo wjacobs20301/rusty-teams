@@ -280,6 +280,9 @@ settings:
     schedule_error: "Impossible d’enregistrer la pause hebdomadaire."
     turn_off_all: Désactiver toutes les notifications
     turn_off_all_detail: "Aucune bannière, notification du bureau, son, sonnerie, rappel de réunion ni clignotement de la barre des tâches. Les pastilles de messages non lus restent"
+    system_notifications: Utiliser les notifications système pour les messages
+    system_notifications_detail: Autorisez les notifications dans les réglages système, puis envoyez un test ci-dessous.
+    unread_badge: Afficher le nombre de messages non lus sur l’icône
     flash_taskbar: Faire clignoter la barre des tâches à la réception de notifications
     flash_taskbar_detail: "Pour les nouveaux messages, jusqu'à ce que vous ouvriez la fenêtre"
     play_sounds: Lire des sons avec les notifications
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "Désactivé : seulement « Nouveau message »"
     team_mentions: "@mentions d'équipe"
   appearance:
+    motion: "Réduire les animations"
+    motion_detail: "Limiter les animations même si le système les autorise."
+    presets: "Préréglages"
+    presets_detail: "Appliquer les couleurs, la police et une icône assortie. Le thème et le zoom restent inchangés."
+    app_icon: Icône de l’application
+    app_icon_detail: Suivez les couleurs du thème ou choisissez une icône fixe.
+    app_icon_auto: Automatique
+    app_icon_blue: Bleu
     color_scheme: Jeu de couleurs
     color_scheme_detail: Les couleurs de Rusty Teams
     color_scheme_detail_custom: "Les couleurs de Rusty Teams. Ajoutez vos propres schémas sous forme de fichiers .toml dans %{path}"
@@ -340,15 +351,19 @@ settings:
       detail: Les semaines, les mois et les sélecteurs de date du calendrier commencent ce jour-là
       auto: "Automatique (%{day})"
   chats:
+    channel_default: "Par défaut"
+    channel_override: "Ma disposition pour ce canal"
+    channel_threads: "Fils"
     customize_view: "Personnaliser l’affichage"
     viewing_chats_channels: "Affichage des conversations et des canaux"
     viewing_chats_channels_detail: "Choisissez comment afficher les conversations, équipes et canaux dans la barre latérale."
     combined: "Combiné"
     separate: "Séparé"
-    channel_newest_first: "Activité la plus récente d'abord"
-    channel_oldest_first: "Plus anciens d'abord"
-    channel_posts: "Publications des canaux"
-    channel_posts_detail: "Ordre des publications dans le fil Publications d'un canal"
+    channel_post_order: "Ordre des publications"
+    channel_newest_first: "Récentes"
+    channel_oldest_first: "Anciennes"
+    channel_posts: "Disposition des canaux"
+    channel_posts_detail: "Sur cet appareil, les fils affichent les nouveaux messages en bas et les réponses à droite."
     density: Densité des messages
     read_receipts: Accusés de lecture
     message_actions: Afficher les actions du message au clic droit
@@ -516,6 +531,17 @@ tray:
   notifications: Notifications
   mute_sound: Couper le son
 notify:
+  delivery_app: "Bannières dans l’application."
+  delivery_system: "Notifications système activées. Envoyez un test pour vérifier."
+  delivery_off: "Notifications désactivées. Le test ignore les règles de messages."
+  delivery_bundle: "Ouvrez Rusty Teams.app installée pour les notifications système."
+  delivery_denied: "Notifications bloquées. Autorisez Rusty Teams dans Réglages Système → Notifications."
+  delivery_accepted: "macOS a accepté la notification. Concentration peut masquer les bannières."
+  delivery_error: "Échec de la notification macOS. Vérifiez Réglages Système → Notifications."
+  badge_test: "Pastille de l’icône"
+  badge_button: "Tester la pastille"
+  badge_running: "Test de quatre secondes…"
+  badge_detail: "Affiche 1 pendant quatre secondes si possible, sans modifier les messages non lus."
   mark_read: Marquer comme lu
   reply: Répondre
   decline: Refuser
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: Impossible de joindre Teams, nouvel essai
     personal_account_unsupported: "Les comptes Microsoft personnels ne sont pas encore pris en charge. Connectez-vous avec un compte professionnel ou scolaire. L'application vérifie à nouveau une fois par minute."
   banner:
+    unsent: "%{pending} en attente · %{failed} à vérifier"
     connecting: Connexion…
     reconnecting: Reconnexion…
     offline: Un problème est survenu lors de la connexion à Teams. Reconnectez-vous pour continuer.
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "Afficher dans le dossier"
   failed: "Échec de l’enregistrement : %{reason}"
 status_menu:
+  open_second: "Ouvrir le second profil"
+  open_default: "Ouvrir le profil par défaut"
   guest_org: "%{name} (Invité)"
   org_sign_in: Un problème est survenu avec cette organisation. Changez de compte pour en savoir plus.
   org_live_blocked: Aucune notification de cette organisation. Le réseau de votre organisation les bloque. Changez de compte pour voir les nouveaux messages.
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: Conversations de réunion
     muted: En sourdine
   quick_view:
+    threads: "Fils suivis"
+    threads_empty: "Suivez un fil de canal pour voir les réponses ici."
+    caught_up: "Aucun fil non lu."
+    unread_only: "Non lus"
+    show_all: "Tout afficher"
+    follow: "Suivre"
+    unfollow: "Ne plus suivre"
     mentions: Mentions
     drafts: Brouillons
     saved: Enregistrés
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "Aujourd'hui %{time}"
   outbox:
+    check_delivery: "Envoi incertain. Vérifiez la conversation avant de réessayer."
     unreadable: "Le message enregistré n'a pas pu être lu"
   org:
     not_saved: "%{file} non enregistré"

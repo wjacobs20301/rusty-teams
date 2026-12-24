@@ -368,7 +368,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// Real per-frame bounds of the placed token elements, keyed by token
     /// start offset; used for hover payloads and stale-hover reconciliation.
     pub(super) token_bounds: std::collections::HashMap<usize, Bounds<Pixels>>,
-    /// Text painted right-aligned in the indent before a byte offset, e.g. line numbers.
+    pub(super) row_painter: Option<RowPainter>,
+    /// Text painted right-aligned before an offset in the indent.
     pub(super) line_labels: Vec<(usize, SharedString)>,
     pub(super) line_label_color: gpui::Hsla,
     /// The currently hovered token: its entered span, last measured bounds,
@@ -565,9 +566,19 @@ impl InputPresentation {
     }
 }
 
+/// Paint additional content on a visible row. The callback maps row-local UTF-8
+/// ranges to their on-screen bounds after wrapping, alignment and bidi layout.
+pub type RowPainter = fn(&str, &dyn Fn(Range<usize>) -> Option<Bounds<Pixels>>, &mut Window, &mut App);
+
 impl<M: InputModeKind> EventEmitter<InputEvent> for InputBaseState<M> {}
 
 impl<M: InputModeKind> InputBaseState<M> {
+    /// Paint decorations over the text without changing editing or hit testing.
+    pub fn row_painter(mut self, painter: RowPainter) -> Self {
+        self.row_painter = Some(painter);
+        self
+    }
+
     #[doc(hidden)]
     pub fn cursor_layout(&self) -> Option<(Bounds<Pixels>, Pixels)> {
         let layout = self.last_layout.as_ref()?;
@@ -739,6 +750,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             document_revision: 0,
             token_presentation: Default::default(),
             token_bounds: Default::default(),
+            row_painter: None,
             line_labels: Vec::new(),
             line_label_color: gpui::Hsla::default(),
             hovered_token: None,

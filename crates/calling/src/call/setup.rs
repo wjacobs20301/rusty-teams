@@ -28,6 +28,8 @@ pub(super) struct DriveState {
     pub(super) applied_output: Option<AppliedDevice>,
     pub(super) device_changes: mpsc::UnboundedReceiver<Option<String>>,
     pub(super) device_debounce: Debounce,
+    pub(super) speaker_retry: super::media_ticks::SpeakerRetry,
+    pub(super) stats_stalled: bool,
     pub(super) mic_settings: MicSettings,
     pub(super) track: RtcAudioTrack,
     pub(super) mic: MicStart,
@@ -870,6 +872,8 @@ pub(super) async fn prepare(
     refresh_share_sources(control.updates(), options.video, false);
 
     let mut stats_tick = interval(STATS_PERIOD);
+    // After sleep, service signaling instead of replaying every missed sample.
+    stats_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut speaking_sources: Vec<u32> = Vec::new();
     let mut speaker_sources_seen = false;
     let hard_deadline = options.hard_limit.map(|limit| call_started + limit);
@@ -1022,6 +1026,8 @@ pub(super) async fn prepare(
         applied_output,
         device_changes,
         device_debounce,
+        speaker_retry: Default::default(),
+        stats_stalled: false,
         mic_settings,
         track,
         mic,

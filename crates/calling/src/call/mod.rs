@@ -970,6 +970,12 @@ async fn drive(
                 setup::DriveStep::Stay
             }
             DriveWake::Reconnect => {
+                // The native peer can be connected before its notification
+                // wins select!, especially when the OS has just woken up.
+                if session.current.connected() {
+                    signaling_loop::original_recovered(&mut session, timeline, control, state);
+                    continue;
+                }
                 record_recovery("media recovery timed out");
                 on_heap(|| {
                     media_ticks::on_reconnect_timeout(

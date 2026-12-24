@@ -280,6 +280,9 @@ settings:
     schedule_error: "无法保存每周暂停计划。"
     turn_off_all: 关闭所有通知
     turn_off_all_detail: "不显示弹出通知和桌面通知，不播放声音，不响铃，也没有会议提醒或任务栏闪烁。未读标记会保留"
+    system_notifications: 使用系统通知接收消息提醒
+    system_notifications_detail: 请在系统设置中允许通知，然后在下方发送测试通知。
+    unread_badge: 在应用图标上显示未读数
     flash_taskbar: 收到通知时闪烁任务栏图标
     flash_taskbar_detail: "有新消息时闪烁，直到你打开窗口"
     play_sounds: 播放通知声音
@@ -306,6 +309,14 @@ settings:
     show_preview_detail: "关闭后仅显示“新消息”"
     team_mentions: "@提及团队"
   appearance:
+    motion: "减少动态效果"
+    motion_detail: "即使系统动画已开启，也限制界面动画。"
+    presets: "外观预设"
+    presets_detail: "应用配色、字体和匹配的图标，保留主题和缩放比例。"
+    app_icon: 应用图标
+    app_icon_detail: 跟随配色方案或选择固定图标。
+    app_icon_auto: 跟随配色方案
+    app_icon_blue: 蓝色
     color_scheme: 配色方案
     color_scheme_detail: Rusty Teams 使用的颜色
     color_scheme_detail_custom: "Rusty Teams 使用的颜色。也可在 %{path} 中添加自己的 .toml 文件"
@@ -340,15 +351,19 @@ settings:
       detail: "日历的周视图、月视图和日期选取器均以这一天为每周的第一天"
       auto: "自动（%{day}）"
   chats:
+    channel_default: "应用默认值"
+    channel_override: "我在此频道的布局"
+    channel_threads: "话题"
     customize_view: "自定义视图"
     viewing_chats_channels: "查看聊天和频道"
     viewing_chats_channels_detail: "选择聊天、团队和频道在侧栏中的显示方式。"
     combined: "合并"
     separate: "分开"
-    channel_newest_first: "最新活动在前"
-    channel_oldest_first: "最早的在前"
-    channel_posts: "频道帖子"
-    channel_posts_detail: "频道中帖子的排列顺序"
+    channel_post_order: "帖子顺序"
+    channel_newest_first: "最新在前"
+    channel_oldest_first: "最早在前"
+    channel_posts: "频道布局"
+    channel_posts_detail: "在此设备上，话题模式在底部显示新消息，在右侧显示回复。"
     density: 消息密度
     read_receipts: 已读回执
     message_actions: 右键单击时显示消息操作
@@ -516,6 +531,17 @@ tray:
   notifications: 通知
   mute_sound: 静音
 notify:
+  delivery_app: "使用应用内横幅。"
+  delivery_system: "已选择系统通知。请发送测试通知。"
+  delivery_off: "通知已关闭。测试会绕过消息规则。"
+  delivery_bundle: "请打开已安装的 Rusty Teams.app 以使用系统通知。"
+  delivery_denied: "通知被阻止。请在系统设置 → 通知中允许 Rusty Teams。"
+  delivery_accepted: "macOS 已接受通知。专注模式可能会隐藏横幅。"
+  delivery_error: "macOS 未能接受通知。请检查系统设置 → 通知。"
+  badge_test: "应用图标角标"
+  badge_button: "测试角标"
+  badge_running: "测试四秒钟…"
+  badge_detail: "在支持的桌面上显示 1 四秒钟，不改变消息未读状态。"
   mark_read: 标记为已读
   reply: 回复
   decline: 拒绝
@@ -1307,6 +1333,7 @@ auth:
     cannot_reach: "无法连接到 Teams，正在重试"
     personal_account_unsupported: 尚不支持个人 Microsoft 帐户。请使用工作或学校帐户登录。应用每分钟会重新检查一次。
   banner:
+    unsent: "%{pending} 条待发送 · %{failed} 条待检查"
     connecting: 正在连接…
     reconnecting: 正在重新连接…
     offline: 连接到 Teams 时出现问题。请重新连接以继续对话。
@@ -1359,6 +1386,8 @@ downloads:
   show_in_folder: "在文件夹中显示"
   failed: "保存失败：%{reason}"
 status_menu:
+  open_second: "打开第二个配置文件"
+  open_default: "打开默认配置文件"
   guest_org: "%{name}（来宾）"
   org_sign_in: 此组织出现问题。切换到该组织以了解详情。
   org_live_blocked: 没有来自此组织的通知。你的组织网络阻止了它们。切换以查看新消息。
@@ -1431,6 +1460,13 @@ sidebar:
     meetings: 会议聊天
     muted: 已静音
   quick_view:
+    threads: "关注的会话"
+    threads_empty: "关注频道中的会话，即可在此查看回复。"
+    caught_up: "没有未读会话。"
+    unread_only: "仅未读"
+    show_all: "显示全部"
+    follow: "关注"
+    unfollow: "取消关注"
     mentions: 提及
     drafts: 草稿
     saved: 已保存
@@ -2310,6 +2346,7 @@ state:
   viewer:
     today_time: "今天 %{time}"
   outbox:
+    check_delivery: "无法确认送达。请先检查会话再重试。"
     unreadable: "无法读取待发送的消息"
   org:
     not_saved: "未保存 %{file}"

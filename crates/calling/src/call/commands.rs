@@ -354,11 +354,15 @@ pub(super) async fn on_command(
                     let applied = devices::select_input(&s.factory, &target);
                     timeline.record("input device", format!("{choice:?} applied={applied}"));
                     super::mic_start::note_input_switch(s, applied);
-                    s.applied_input = devices::applied_device(
-                        &s.device_lists.inputs,
-                        &target,
-                        devices::system_default_id(Flow::Capture).as_deref(),
-                    );
+                    s.applied_input = if applied {
+                        devices::applied_device(
+                            &s.device_lists.inputs,
+                            &target,
+                            devices::system_default_id(Flow::Capture).as_deref(),
+                        )
+                    } else {
+                        None
+                    };
                     record_audio_devices(
                         timeline,
                         &s.device_lists,
@@ -426,8 +430,14 @@ pub(super) async fn on_command(
             );
         }
         Some(CallCommand::SelectOutput(choice)) => {
-            if live.audio.as_ref().is_some_and(AudioSetup::uses_devices) {
+            if s.playout_enabled()
+                && live
+                    .audio
+                    .as_ref()
+                    .is_some_and(AudioSetup::uses_platform_playout)
+            {
                 let applied = devices::select_output(&s.factory, &choice);
+                s.speaker_retry.after_selection(applied, Instant::now());
                 timeline.record("output device", format!("{choice:?} applied={applied}"));
                 s.applied_output = if applied {
                     devices::applied_device(
@@ -452,8 +462,13 @@ pub(super) async fn on_command(
             });
         }
         Some(CallCommand::RefreshDevices) => {
-            s.device_lists = devices::list_devices(&s.factory);
-            control.send(CallUpdate::Devices(s.device_lists.clone()));
+            let listed = devices::list_devices(&s.factory);
+            if listed != s.device_lists {
+                // A menu refresh can beat the hotplug watcher. Keep the previous
+                // list until the same reconciliation used by the watcher runs.
+                s.device_debounce.signal(Instant::now());
+            }
+            control.send(CallUpdate::Devices(listed));
         }
         Some(CallCommand::SetCamera(true)) if s.is_meeting && s.local_hold => {
             control.send(CallUpdate::Notice(ON_HOLD_NOTICE.into()));

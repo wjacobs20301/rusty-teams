@@ -163,6 +163,7 @@ enum Outcome {
     MissedMute,
     Promote,
     RecoveredBeforeOffer,
+    RecoveredAtDeadline,
     LateReplacement,
     OriginalRecovered,
     ReplacementFailed,
@@ -266,7 +267,10 @@ async fn run_meeting(outcome: Outcome) {
             s.media_links.insert("callLeg".into(), LEG.into());
             s.media_links
                 .insert("mediaRenegotiation".into(), OFFER.into());
-            if outcome == Outcome::RecoveredBeforeOffer {
+            if matches!(
+                outcome,
+                Outcome::RecoveredBeforeOffer | Outcome::RecoveredAtDeadline
+            ) {
                 queue_connections(
                     &mut s.current,
                     &[PeerConnectionState::Connected, PeerConnectionState::Failed],
@@ -331,12 +335,19 @@ async fn run_meeting(outcome: Outcome) {
             }
             return;
         }
-        if outcome == Outcome::RecoveredBeforeOffer {
+        if matches!(
+            outcome,
+            Outcome::RecoveredBeforeOffer | Outcome::RecoveredAtDeadline
+        ) {
             assert!(s.next.is_none());
             if matches!(state, CallState::Reconnecting { .. }) {
                 assert!(s.restart_requested);
                 deadline = s.reconnect_deadline;
-                // Delay the notification until after the restart wake.
+                if outcome == Outcome::RecoveredAtDeadline {
+                    // The connection is already restored but the callback is delayed.
+                    // Expire the timer so the restart wake cannot rescue the call.
+                    s.reconnect_deadline = Some(Instant::now());
+                }
                 s.current.scripted_state = Some(PeerConnectionState::Connected);
             } else if deadline.is_some() {
                 assert!(matches!(state, CallState::Connected { .. }));
@@ -532,7 +543,10 @@ async fn run_meeting(outcome: Outcome) {
             live.peers[0].connection_state(),
             PeerConnectionState::Closed
         );
-    } else if outcome == Outcome::RecoveredBeforeOffer {
+    } else if matches!(
+        outcome,
+        Outcome::RecoveredBeforeOffer | Outcome::RecoveredAtDeadline
+    ) {
         assert!(report.peer_connected_ms.is_some());
         assert_eq!(live.peers.len(), 1);
         assert!(
@@ -639,6 +653,11 @@ async fn drive_promotes_answered_replacement_repairs_its_leg_and_renews_roster()
 #[tokio::test]
 async fn drive_records_queued_connection_and_skips_offer_when_failed_peer_recovers() {
     run_meeting(Outcome::RecoveredBeforeOffer).await;
+}
+
+#[tokio::test]
+async fn drive_keeps_recovered_original_when_the_deadline_beats_its_callback() {
+    run_meeting(Outcome::RecoveredAtDeadline).await;
 }
 
 #[tokio::test]
