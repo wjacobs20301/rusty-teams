@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "最新在前"
     channel_oldest_first: "最早在前"
     channel_posts: "频道布局"
-    channel_posts_detail: "在此设备上，话题模式在底部显示新消息，在右侧显示回复。"
+    channel_posts_detail: "选择此设备上频道的默认布局。"
+    threads_description: "像聊天一样在底部撰写和阅读新消息。回复在侧边栏中打开。"
+    posts_description: "为帖子添加主题，在下方阅读回复。按最新或最早活动排序。"
     density: 消息密度
     read_receipts: 已读回执
     message_actions: 右键单击时显示消息操作

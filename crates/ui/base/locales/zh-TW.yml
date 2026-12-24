@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "最新在前"
     channel_oldest_first: "最早在前"
     channel_posts: "頻道版面配置"
-    channel_posts_detail: "在此裝置上，討論串會在底部顯示新訊息，並在右側顯示回覆。"
+    channel_posts_detail: "選擇此裝置上頻道的預設版面配置。"
+    threads_description: "像聊天一樣在底部撰寫及閱讀新訊息。回覆會在側邊面板開啟。"
+    posts_description: "為貼文加上主旨，在下方閱讀回覆。依最新或最早活動排序。"
     density: 訊息密度
     read_receipts: 已讀回條
     message_actions: 按右鍵時顯示訊息動作

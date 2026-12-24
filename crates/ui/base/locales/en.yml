@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "Newest first"
     channel_oldest_first: "Oldest first"
     channel_posts: "Channel layout"
-    channel_posts_detail: "Choose how channel posts appear on this device. In Threads, new messages appear at the bottom and replies open on the side."
+    channel_posts_detail: "Choose how channel posts appear by default on this device."
+    threads_description: "Write and read new messages at the bottom, like in chat. Replies open in a side panel."
+    posts_description: "Give posts a subject and read replies below each post. Sort by newest or oldest activity first."
     density: Message density
     read_receipts: Read receipts
     message_actions: Show message actions on right click

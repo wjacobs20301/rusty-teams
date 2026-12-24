@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "Recentes"
     channel_oldest_first: "Antigas"
     channel_posts: "Layout dos canais"
-    channel_posts_detail: "Neste dispositivo, as conversas mostram novas mensagens embaixo e respostas à direita."
+    channel_posts_detail: "Layout padrão dos canais neste dispositivo."
+    threads_description: "Escreva e leia novas mensagens embaixo, como no chat. As respostas abrem em um painel lateral."
+    posts_description: "Adicione um assunto e leia as respostas abaixo de cada postagem. Ordene por atividade mais recente ou mais antiga."
     density: Densidade das mensagens
     read_receipts: Confirmações de leitura
     message_actions: Mostrar ações da mensagem ao clicar com o botão direito

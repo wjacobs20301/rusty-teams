@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "Najnowsze"
     channel_oldest_first: "Najstarsze"
     channel_posts: "Układ kanałów"
-    channel_posts_detail: "Na tym urządzeniu wątki pokazują nowe wiadomości na dole i odpowiedzi po prawej."
+    channel_posts_detail: "Domyślny układ kanałów na tym urządzeniu."
+    threads_description: "Pisz i czytaj nowe wiadomości na dole jak na czacie. Odpowiedzi otwierają się z boku."
+    posts_description: "Dodaj temat i czytaj odpowiedzi pod wpisem. Sortuj od najnowszej lub najstarszej aktywności."
     density: Gęstość wiadomości
     read_receipts: Potwierdzenia przeczytania
     message_actions: Pokazuj akcje wiadomości po kliknięciu prawym przyciskiem

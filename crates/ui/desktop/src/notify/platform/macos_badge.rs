@@ -56,7 +56,14 @@ pub fn set_dock_icon(png: &[u8]) {
         unsafe { app.setApplicationIconImage(None) };
         return;
     }
-    let data = NSData::with_bytes(if default { DOCK_ICON_PNG } else { png });
+    let data = if default {
+        NSData::with_bytes(DOCK_ICON_PNG)
+    } else {
+        let Ok(padded) = super::dock_art::padded_icon(png) else {
+            return;
+        };
+        NSData::with_bytes(&padded)
+    };
     let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
         return;
     };

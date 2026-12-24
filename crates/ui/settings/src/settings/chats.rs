@@ -303,6 +303,19 @@ fn layout_card(threads: bool, order: ChannelPostOrder) -> Stateful<Div> {
                     )
                 }),
         )
+        .child(
+            div()
+                .w_full()
+                .px(px(4.))
+                .text_size(px(13.))
+                .line_height(px(18.))
+                .text_color(theme::text_muted())
+                .child(tr(if threads {
+                    "settings.chats.threads_description"
+                } else {
+                    "settings.chats.posts_description"
+                })),
+        )
 }
 
 fn stroke(width: f32, color: Hsla) -> Div {

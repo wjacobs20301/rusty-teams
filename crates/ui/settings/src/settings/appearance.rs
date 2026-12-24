@@ -182,29 +182,31 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             ),
         ))
         .when(cfg!(target_os = "linux"), |page| page.child(font_row))
-        .child(control_row(
-            tr("settings.appearance.presets"),
-            tr("settings.appearance.presets_detail"),
-            h_flex()
-                .gap_2()
-                .children(
-                    [(true, "Blue"), (false, "Rusty Teams")].map(|(blue, label)| {
-                        let app = app.clone();
-                        text_button(
-                            label,
-                            if blue {
-                                tr("settings.appearance.app_icon_blue")
-                            } else {
-                                label.to_owned()
-                            },
-                        )
-                        .on_click(move |_, _, cx| {
-                            let store = app.read(cx).store.clone();
-                            active_appearance::apply_preset(blue, &store, cx);
-                        })
-                    }),
-                ),
-        ))
+        .when(cfg!(target_os = "linux"), |page| {
+            page.child(control_row(
+                tr("settings.appearance.presets"),
+                tr("settings.appearance.presets_detail"),
+                h_flex()
+                    .gap_2()
+                    .children(
+                        [(true, "Blue"), (false, "Rusty Teams")].map(|(blue, label)| {
+                            let app = app.clone();
+                            text_button(
+                                label,
+                                if blue {
+                                    tr("settings.appearance.app_icon_blue")
+                                } else {
+                                    label.to_owned()
+                                },
+                            )
+                            .on_click(move |_, _, cx| {
+                                let store = app.read(cx).store.clone();
+                                active_appearance::apply_preset(blue, &store, cx);
+                            })
+                        }),
+                    ),
+            ))
+        })
         .child(choice_group(
             tr("settings.appearance.color_scheme"),
             scheme_detail,

@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "Neueste zuerst"
     channel_oldest_first: "Älteste zuerst"
     channel_posts: "Kanallayout"
-    channel_posts_detail: "Lokale Ansicht. In Threads erscheinen neue Nachrichten unten und Antworten rechts."
+    channel_posts_detail: "Standardlayout für Kanäle auf diesem Gerät."
+    threads_description: "Wie im Chat unten schreiben und neue Nachrichten lesen. Antworten öffnen sich rechts."
+    posts_description: "Beiträge mit Betreff und Antworten darunter. Neueste oder älteste Aktivität zuerst anzeigen."
     density: Nachrichtendichte
     read_receipts: Lesebestätigungen
     message_actions: Nachrichtenaktionen per Rechtsklick anzeigen

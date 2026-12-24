@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "En yeni"
     channel_oldest_first: "En eski"
     channel_posts: "Kanal düzeni"
-    channel_posts_detail: "Bu cihazda ileti dizileri yeni mesajları altta, yanıtları sağda gösterir."
+    channel_posts_detail: "Bu cihazdaki varsayılan kanal düzeni."
+    threads_description: "Sohbetteki gibi en altta yazın ve yeni iletileri okuyun. Yanıtlar yan panelde açılır."
+    posts_description: "Konu ekleyin ve yanıtları gönderinin altında okuyun. Etkinliği en yeniden veya en eskiden başlayarak sıralayın."
     density: İleti yoğunluğu
     read_receipts: Okundu bilgileri
     message_actions: İleti eylemlerini sağ tıklamada göster

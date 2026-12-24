@@ -363,7 +363,9 @@ settings:
     channel_newest_first: "Najnovšie"
     channel_oldest_first: "Najstaršie"
     channel_posts: "Rozloženie kanálov"
-    channel_posts_detail: "Vlákna na tomto zariadení zobrazia nové správy dole a odpovede vpravo."
+    channel_posts_detail: "Predvolené rozloženie kanálov v tomto zariadení."
+    threads_description: "Píšte a čítajte nové správy dole ako v chate. Odpovede sa otvárajú naboku."
+    posts_description: "Pridajte predmet a čítajte odpovede pod príspevkom. Zoraďte od najnovšej alebo najstaršej aktivity."
     density: Hustota správ
     read_receipts: Potvrdenia o prečítaní
     message_actions: Zobraziť akcie správy po kliknutí pravým tlačidlom

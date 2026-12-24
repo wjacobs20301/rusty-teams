@@ -335,7 +335,9 @@ settings:
     channel_newest_first: "新しい順"
     channel_oldest_first: "古い順"
     channel_posts: "チャネルのレイアウト"
-    channel_posts_detail: "このデバイスでは、スレッドの新着メッセージは下部に、返信は右側に表示されます。"
+    channel_posts_detail: "このデバイスのチャネルの既定レイアウトを選択します。"
+    threads_description: "チャットのように下部で新着メッセージを読み書きします。返信は横のパネルに開きます。"
+    posts_description: "件名を追加し、投稿の下で返信を読めます。更新が新しい順または古い順に並べ替えられます。"
     density: メッセージの表示間隔
     read_receipts: 開封確認メッセージ
     message_actions: 右クリックでメッセージ アクションを表示する

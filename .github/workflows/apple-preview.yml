@@ -31,6 +31,9 @@ jobs:
       - name: Build
         run: scripts/build-macos.sh crates/app teams
 
+      - name: Verify Apple Silicon executable
+        run: lipo -verify_arch arm64 "target/aarch64-apple-darwin/release/Rusty Teams.app/Contents/MacOS/teams"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: teams-macos
