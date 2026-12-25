@@ -241,6 +241,74 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[gpui_kit::test]
+    fn participation_follows_a_thread_and_new_replies_respect_opt_out(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use crate::demo;
+        use gpui_kit::AppContext as _;
+        cx.update(gpui_kit::init);
+        let store = std::sync::Arc::new(Store::open_in_memory().unwrap());
+        demo::seed(&store);
+        let channel = "demo-channel-1-2";
+        let messages = store.messages(channel, None, 100).unwrap();
+        let root = messages
+            .iter()
+            .find(|m| m.sender_id.as_deref() == Some(demo::DEMO_USER_ID) && m.reply_to_id.is_some())
+            .unwrap()
+            .reply_to_id
+            .clone()
+            .unwrap();
+        let app = cx.new(|_| {
+            let mut state = AppState::new(
+                store.clone(),
+                crate::app_state::Mode {
+                    demo: true,
+                    ..Default::default()
+                },
+            );
+            state.sidebar.teams = store.sidebar().unwrap().teams;
+            demo::seed_directory(&mut state);
+            state
+        });
+        app.update(cx, |state, cx| {
+            state.track_channel_replies(channel, cx);
+            assert!(state.follows_thread(channel, &root));
+            let mut reply = MessageRecord {
+                conversation_id: channel.into(),
+                message_id: "fresh".into(),
+                reply_to_id: Some(root.clone()),
+                sender_id: Some("someone".into()),
+                created_at: messages.last().unwrap().created_at + chrono::Duration::minutes(1),
+                ..Default::default()
+            };
+            store.upsert_messages(&[reply.clone()]).unwrap();
+            state.track_channel_replies(channel, cx);
+            assert!(
+                state
+                    .followed_threads
+                    .iter()
+                    .any(|t| t.matches(channel, &root) && t.unread)
+            );
+            state.read_followed_thread(channel, &root, cx);
+            state.track_channel_replies(channel, cx);
+            assert!(
+                !state
+                    .followed_threads
+                    .iter()
+                    .any(|t| t.matches(channel, &root) && t.unread)
+            );
+            state.set_thread_follow(channel, &root, false, cx);
+            reply.message_id = "own".into();
+            reply.sender_id = Some(demo::DEMO_USER_ID.into());
+            reply.created_at += chrono::Duration::minutes(1);
+            store.upsert_messages(&[reply]).unwrap();
+            state.track_channel_replies(channel, cx);
+            assert!(!state.follows_thread(channel, &root));
+            assert_eq!(load(&store), state.followed_threads);
+        });
+    }
+
     #[test]
     fn a_deleted_reply_falls_back_to_the_root_and_clears_the_badge() {
         let store = Store::open_in_memory().unwrap();
