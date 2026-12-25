@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Conversations de réunion
     muted: En sourdine
   quick_view:
+    threads: "Fils suivis"
+    threads_empty: "Suivez un fil de canal pour voir les réponses ici."
+    caught_up: "Aucun fil non lu."
+    unread_only: "Non lus"
+    show_all: "Tout afficher"
+    follow: "Suivre"
+    unfollow: "Ne plus suivre"
     mentions: Mentions
     drafts: Brouillons
     saved: Enregistrés

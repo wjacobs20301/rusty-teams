@@ -78,10 +78,11 @@ const SECTION_ICON_SIZE: f32 = 20.;
 const QUICK_VIEWS_SECTION_ID: &str = "quick-views";
 const QUICK_ROW_HEIGHT: f32 = 32.;
 const QUICK_ICON_SIZE: f32 = 18.;
-const QUICK_VIEWS: [(QuickView, &str); 3] = [
+const QUICK_VIEWS: [(QuickView, &str); 4] = [
     (QuickView::Mentions, "alternate_email"),
     (QuickView::Drafts, "edit_note"),
     (QuickView::Saved, "bookmark"),
+    (QuickView::FollowedThreads, "reply"),
 ];
 
 fn quick_view_button_id(view: QuickView) -> SharedString {
@@ -1299,7 +1300,13 @@ impl SidebarView {
         let views: Vec<_> = QUICK_VIEWS
             .into_iter()
             .filter(|(view, _)| {
-                let unread = *view == QuickView::Mentions && unread_mention;
+                if *view == QuickView::FollowedThreads
+                    && !state.mode.capabilities().teams_and_channels
+                {
+                    return false;
+                }
+                let unread = (*view == QuickView::Mentions && unread_mention)
+                    || (*view == QuickView::FollowedThreads && state.unread_threads() > 0);
                 let open = open_view == Some(*view);
                 state.quick_view_displays.shows(*view, unread, open)
             })
@@ -1411,6 +1418,15 @@ impl SidebarView {
                     .text_size(theme::text_label())
                     .text_color(theme::text())
                     .child(view.title()),
+            )
+            .when(
+                view == QuickView::FollowedThreads && self.state.read(cx).unread_threads() > 0,
+                |row| {
+                    row.child(count_badge(
+                        self.state.read(cx).unread_threads() as u32,
+                        false,
+                    ))
+                },
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.state

@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Toplantı sohbetleri
     muted: Sessize alınanlar
   quick_view:
+    threads: "Takip edilen konular"
+    threads_empty: "Yanıtları burada görmek için bir kanal konusunu takip edin."
+    caught_up: "Okunmamış konu yok."
+    unread_only: "Okunmamışlar"
+    show_all: "Tümünü göster"
+    follow: "Takip et"
+    unfollow: "Takibi bırak"
     mentions: Bahsetmeler
     drafts: Taslaklar
     saved: Kaydedilenler

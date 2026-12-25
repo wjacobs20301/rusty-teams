@@ -1633,6 +1633,13 @@ sidebar:
     meetings: "모임 채팅"
     muted: "음소거됨"
   quick_view:
+    threads: "팔로우한 스레드"
+    threads_empty: "채널 스레드를 팔로우하면 여기에서 답글을 볼 수 있습니다."
+    caught_up: "읽지 않은 스레드가 없습니다."
+    unread_only: "읽지 않은 항목만"
+    show_all: "모두 표시"
+    follow: "팔로우"
+    unfollow: "팔로우 취소"
     mentions: "멘션"
     drafts: "초안"
     saved: "저장됨"

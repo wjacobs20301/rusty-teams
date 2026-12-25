@@ -1633,6 +1633,13 @@ sidebar:
     meetings: "Trò chuyện cuộc họp"
     muted: "Đã tắt tiếng"
   quick_view:
+    threads: "Chuỗi hội thoại đã theo dõi"
+    threads_empty: "Theo dõi chuỗi hội thoại trong kênh để xem phản hồi ở đây."
+    caught_up: "Không có chuỗi hội thoại chưa đọc."
+    unread_only: "Chỉ chưa đọc"
+    show_all: "Hiện tất cả"
+    follow: "Theo dõi"
+    unfollow: "Bỏ theo dõi"
     mentions: "Đề cập"
     drafts: "Bản nháp"
     saved: "Đã lưu"

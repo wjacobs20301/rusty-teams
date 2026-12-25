@@ -479,6 +479,9 @@ impl ConversationView {
                 header.child(progress_bar())
             })
             .children(back)
+            .when_some(self.open_thread_root(), |row, root| {
+                row.child(self.follow_button(&root, cx))
+            })
             .when(has_picture, |header| {
                 let lead = lead.map(|lead| div().flex_none().mr(px(HEADER_GAP - gap)).child(lead));
                 header.children(lead)
@@ -539,6 +542,29 @@ impl ConversationView {
             .children(fit.map(HeaderFit::content_end_marker))
     }
     /// Only the arrow in a narrow header, so the title keeps its room.
+    pub(super) fn follow_button(&self, root: &str, cx: &Context<Self>) -> Button {
+        let root = root.to_owned();
+        let following = self
+            .conversation_id()
+            .is_some_and(|channel| self.app.read(cx).follows_thread(&channel, &root));
+        Button::new("follow-thread")
+            .ghost()
+            .compact()
+            .label(tr(if following {
+                "sidebar.quick_view.unfollow"
+            } else {
+                "sidebar.quick_view.follow"
+            }))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                if let Some(channel) = view.conversation_id() {
+                    view.app.update(cx, |s, cx| {
+                        s.set_thread_follow(&channel, &root, !following, cx)
+                    });
+                    cx.notify();
+                }
+            }))
+    }
+
     fn back_to_channel_button(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let label = tr("conversation.header.back_to_channel");
         let room = self.title_and_tabs_room(window, cx) - self.title_min_width();

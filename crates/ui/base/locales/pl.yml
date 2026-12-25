@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Czaty spotkań
     muted: Wyciszone
   quick_view:
+    threads: "Obserwowane wątki"
+    threads_empty: "Obserwuj wątek kanału, aby zobaczyć tu odpowiedzi."
+    caught_up: "Brak nieprzeczytanych wątków."
+    unread_only: "Nieprzeczytane"
+    show_all: "Pokaż wszystkie"
+    follow: "Obserwuj"
+    unfollow: "Przestań obserwować"
     mentions: Wzmianki
     drafts: Wersje robocze
     saved: Zapisane

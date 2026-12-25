@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Chat delle riunioni
     muted: Disattivate
   quick_view:
+    threads: "Thread seguiti"
+    threads_empty: "Segui un thread del canale per vedere le risposte qui."
+    caught_up: "Nessun thread non letto."
+    unread_only: "Solo non letti"
+    show_all: "Mostra tutti"
+    follow: "Segui"
+    unfollow: "Non seguire"
     mentions: Menzioni
     drafts: Bozze
     saved: Salvati

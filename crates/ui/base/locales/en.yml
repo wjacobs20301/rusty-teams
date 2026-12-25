@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Meeting chats
     muted: Muted
   quick_view:
+    threads: "Followed threads"
+    threads_empty: "Follow a channel thread to see replies here."
+    caught_up: "No unread threads."
+    unread_only: "Unread only"
+    show_all: "Show all"
+    follow: "Follow"
+    unfollow: "Unfollow"
     mentions: Mentions
     drafts: Drafts
     saved: Saved

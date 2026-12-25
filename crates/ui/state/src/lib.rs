@@ -35,6 +35,7 @@ mod draft_sync;
 pub mod emoji;
 pub mod external_browser;
 mod folder_login;
+pub mod followed_threads;
 pub mod forward_selection;
 pub mod google_calendar_sync;
 pub mod google_oauth_client;

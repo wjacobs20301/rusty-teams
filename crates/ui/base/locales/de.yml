@@ -1633,6 +1633,13 @@ sidebar:
     meetings: Besprechungschats
     muted: Stummgeschaltet
   quick_view:
+    threads: "Gefolgte Threads"
+    threads_empty: "Folge einem Kanal-Thread, um hier Antworten zu sehen."
+    caught_up: "Keine ungelesenen Threads."
+    unread_only: "Nur ungelesene"
+    show_all: "Alle anzeigen"
+    follow: "Folgen"
+    unfollow: "Nicht mehr folgen"
     mentions: Erwähnungen
     drafts: Entwürfe
     saved: Gespeichert
