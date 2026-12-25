@@ -69,6 +69,40 @@ fn update(
     true
 }
 
+/// Keep a reachable preview when the latest reply was deleted or evicted.
+fn reconcile(store: &Store, channel: &str, items: &mut Vec<FollowedThread>) -> bool {
+    let ids = items
+        .iter()
+        .filter(|t| t.following && t.channel == channel)
+        .map(|t| t.latest.clone())
+        .collect::<Vec<_>>();
+    if ids.is_empty() {
+        return false;
+    }
+    let Ok(cached) = store.messages_by_id(channel, &ids) else {
+        return false;
+    };
+    let mut changed = false;
+    items.retain_mut(|t| {
+        if !t.following || t.channel != channel || cached.get(&t.latest).is_some_and(|m| !m.deleted)
+        {
+            return true;
+        }
+        let Ok(records) = store.thread_messages(channel, &t.root) else {
+            return true;
+        };
+        changed = true;
+        let Some(last) = records.iter().rev().find(|m| !m.deleted) else {
+            return false;
+        };
+        t.latest = last.message_id.clone();
+        t.updated = last.created_at;
+        t.unread = false;
+        true
+    });
+    changed
+}
+
 impl AppState {
     fn save_follows(&mut self, cx: &mut Context<Self>) {
         self.followed_threads
@@ -83,7 +117,16 @@ impl AppState {
     pub fn unread_threads(&self) -> usize {
         self.followed_threads
             .iter()
-            .filter(|t| t.following && t.unread)
+            .filter(|t| {
+                t.following
+                    && t.unread
+                    && self
+                        .sidebar
+                        .teams
+                        .iter()
+                        .flat_map(|team| &team.channels)
+                        .any(|c| c.id == t.channel)
+            })
             .count()
     }
 
@@ -149,9 +192,8 @@ impl AppState {
         let Ok(records) = self.store.messages(channel, None, 100) else {
             return;
         };
-        if records.is_empty() {
-            return;
-        }
+        let read_until = self.store.channel_read_until(channel).ok().flatten();
+        let mut changed = reconcile(&self.store, channel, &mut self.followed_threads);
         let roots = records
             .iter()
             .filter_map(|m| m.reply_to_id.clone())
@@ -166,7 +208,6 @@ impl AppState {
             .filter(|t| t.channel == channel)
             .map(|t| t.root.clone())
             .collect::<std::collections::HashSet<_>>();
-        let mut changed = false;
         for m in &records {
             let own = me.is_some() && m.sender_id.as_deref() == me;
             let mine = me.is_some()
@@ -187,7 +228,8 @@ impl AppState {
                 &mut self.followed_threads,
                 m,
                 auto,
-                !own && (known || channel_info.unread),
+                !own && (known
+                    || (channel_info.unread && read_until.is_some_and(|time| m.created_at > time))),
             );
         }
         if changed {
@@ -199,6 +241,36 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_deleted_reply_falls_back_to_the_root_and_clears_the_badge() {
+        let store = Store::open_in_memory().unwrap();
+        let root = MessageRecord {
+            conversation_id: "chat".into(),
+            message_id: "root".into(),
+            ..Default::default()
+        };
+        let reply = MessageRecord {
+            message_id: "reply".into(),
+            reply_to_id: Some("root".into()),
+            ..root.clone()
+        };
+        let mut items = Vec::new();
+        update(&mut items, &reply, true, true);
+        store
+            .upsert_messages(&[
+                root,
+                MessageRecord {
+                    deleted: true,
+                    ..reply
+                },
+            ])
+            .unwrap();
+        assert!(reconcile(&store, "chat", &mut items));
+        assert_eq!(items[0].latest, "root");
+        assert!(!items[0].unread);
+        assert!(!reconcile(&store, "chat", &mut items));
+    }
+
     #[test]
     fn a_new_reply_only_marks_its_thread_and_unfollow_survives_refresh() {
         let mut items = Vec::new();

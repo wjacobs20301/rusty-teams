@@ -1140,7 +1140,6 @@ impl ConversationView {
             self.scroller
                 .update(cx, |scroller, _| scroller.stop_following());
         }
-        self.read_visible_follow(cx);
         if opening {
             if divider_read {
                 self.drop_divider(cx);
@@ -1677,30 +1676,7 @@ impl ConversationView {
         })
         .detach();
     }
-    fn read_visible_follow(&self, cx: &mut Context<Self>) {
-        if !self.window_active || self.covered || !user_active(cx) || self.pinned_thread.is_some() {
-            return;
-        }
-        let Some(current) = self.current.as_ref() else {
-            return;
-        };
-        let ViewMode::Thread(root) = &current.mode else {
-            return;
-        };
-        let channel = current.selection.conversation_id();
-        if self.app.read(cx).followed_threads.iter().any(|t| {
-            t.matches(channel, root)
-                && t.following
-                && t.unread
-                && self.rows.borrow().iter().any(|row| row.key() == t.latest)
-        }) {
-            self.app
-                .update(cx, |s, cx| s.read_followed_thread(channel, root, cx));
-        }
-    }
-
     pub(super) fn mark_read(&mut self, trigger: ReadTrigger, cx: &mut Context<Self>) {
-        self.read_visible_follow(cx);
         // Viewing one meeting must not mark the whole channel read.
         if self.draft_active || self.pinned_thread.is_some() {
             return;

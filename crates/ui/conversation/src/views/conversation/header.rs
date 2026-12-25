@@ -541,7 +541,6 @@ impl ConversationView {
             .child(buttons)
             .children(fit.map(HeaderFit::content_end_marker))
     }
-    /// Only the arrow in a narrow header, so the title keeps its room.
     pub(super) fn follow_button(&self, root: &str, cx: &Context<Self>) -> Button {
         let root = root.to_owned();
         let following = self
@@ -565,6 +564,7 @@ impl ConversationView {
             }))
     }
 
+    /// Only the arrow in a narrow header, so the title keeps its room.
     fn back_to_channel_button(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let label = tr("conversation.header.back_to_channel");
         let room = self.title_and_tabs_room(window, cx) - self.title_min_width();
