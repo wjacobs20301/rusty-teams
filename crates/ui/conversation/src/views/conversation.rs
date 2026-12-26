@@ -143,7 +143,7 @@ pub const HEADER_DIVIDER: &str = "shell/islands/main/divider-header";
 pub const TIMELINE_TAG: &str = "shell/islands/main/timeline";
 pub const FEED_EDGE_TAG: &str = "shell/islands/main/timeline/divider-feed";
 const SENT_PREVIEWS_KEPT: usize = 16;
-const HOVER_LEAVE_GRACE: Duration = Duration::from_millis(250);
+const HOVER_LEAVE_GRACE: Duration = Duration::from_millis(75);
 const QUIET_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(5),

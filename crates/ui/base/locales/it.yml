@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Impossibile raggiungere Teams, nuovo tentativo in corso"
     personal_account_unsupported: "Hai eseguito l'accesso con un account Microsoft personale. L'app sta cercando la relativa sessione di Teams Free. Puoi anche accedere con un account aziendale o dell'istituto di istruzione."
   banner:
+    unsent: "%{pending} in attesa · %{failed} da verificare"
     other_account: "Il browser ha eseguito l'accesso con un account diverso da quello di questa app. Non viene sincronizzato nulla finché non torni a quello."
     connecting: Connessione in corso...
     reconnecting: Riconnessione in corso...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Oggi %{time}"
   outbox:
+    check_delivery: "Consegna incerta. Controlla la conversazione prima di riprovare."
     unreadable: Impossibile leggere il messaggio salvato
   org:
     not_saved: "%{file} non salvato"

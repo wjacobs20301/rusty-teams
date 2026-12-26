@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Teams nicht erreichbar, erneuter Versuch"
     personal_account_unsupported: "Sie haben sich mit einem persönlichen Microsoft-Konto angemeldet. Die App sucht dessen Teams-Free-Sitzung. Sie können sich auch mit einem Arbeits- oder Schulkonto anmelden."
   banner:
+    unsent: "%{pending} ausstehend · %{failed} prüfen"
     other_account: "Der Browser ist mit einem anderen Konto angemeldet als diese App. Es wird nichts synchronisiert, bis Sie dort zurückwechseln."
     connecting: Verbindung wird hergestellt...
     reconnecting: Verbindung wird wiederhergestellt...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Heute %{time}"
   outbox:
+    check_delivery: "Zustellung unklar. Vor dem erneuten Senden den Verlauf prüfen."
     unreadable: "Die gespeicherte Nachricht konnte nicht gelesen werden"
   org:
     not_saved: "%{file} nicht gespeichert"

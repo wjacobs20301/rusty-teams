@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::GlobalState;
@@ -726,5 +727,16 @@ pub fn message_toolbar(menu: MessageMenu, cx: &App) -> AnyElement {
             GlobalState::suppress_text_selection(cx)
         })
         .children(children);
+    // Keep the hover target stationary while the controls appear.
+    let bar = if cx.reduce_motion() {
+        bar.into_any_element()
+    } else {
+        bar.with_animation(
+            element_id("message-toolbar-enter", &menu.key),
+            Animation::new(Duration::from_millis(120)).with_easing(ease_out_quint()),
+            |bar, progress| bar.opacity(progress),
+        )
+        .into_any_element()
+    };
     toolbar_slot(element_id("message-toolbar", &menu.key), hover, bar).into_any_element()
 }

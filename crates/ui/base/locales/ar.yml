@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "تعذر الوصول إلى Teams، جارٍ المحاولة مرة أخرى"
     personal_account_unsupported: "لقد سجّلت الدخول بحساب Microsoft شخصي. يبحث التطبيق عن جلسة Teams Free الخاصة به. يمكنك أيضًا تسجيل الدخول بحساب عمل أو مدرسة."
   banner:
+    unsent: "قيد الانتظار %{pending} · للمراجعة %{failed}"
     other_account: "المتصفح مسجّل الدخول بحساب مختلف عن حساب هذا التطبيق. لن تتم مزامنة أي شيء حتى تعود إليه."
     connecting: جارٍ الاتصال...
     reconnecting: جارٍ إعادة الاتصال...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "اليوم %{time}"
   outbox:
+    check_delivery: "التسليم غير مؤكد. تحقق من المحادثة قبل إعادة المحاولة."
     unreadable: "تعذر قراءة الرسالة المحفوظة"
   org:
     not_saved: "لم يتم حفظ %{file}"

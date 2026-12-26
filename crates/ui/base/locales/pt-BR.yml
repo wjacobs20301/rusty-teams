@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Não foi possível conectar ao Teams, tentando novamente"
     personal_account_unsupported: "Você entrou com uma conta pessoal da Microsoft. O app está procurando a sessão do Teams Free dessa conta. Você também pode entrar com uma conta corporativa ou de estudante."
   banner:
+    unsent: "%{pending} pendentes · %{failed} para revisar"
     other_account: "O navegador está conectado com uma conta diferente da deste app. Nada é sincronizado até você voltar para ela."
     connecting: Conectando...
     reconnecting: Reconectando...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Hoje %{time}"
   outbox:
+    check_delivery: "Entrega incerta. Confira a conversa antes de tentar novamente."
     unreadable: "Não foi possível ler a mensagem salva"
   org:
     not_saved: "%{file} não foi salvo"

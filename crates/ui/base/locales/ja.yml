@@ -1409,6 +1409,7 @@ auth:
     cannot_reach: "Teams に接続できません。再試行しています"
     personal_account_unsupported: "個人用 Microsoft アカウントでサインインしました。アプリは Teams Free のセッションを探しています。職場または学校のアカウントでサインインすることもできます。"
   banner:
+    unsent: "保留 %{pending} 件 · 要確認 %{failed} 件"
     connecting: 接続しています...
     reconnecting: 再接続しています...
     offline: Teams への接続中に問題が発生しました。会話を続けるには再接続してください。
@@ -2368,6 +2369,7 @@ state:
   viewer:
     today_time: "今日 %{time}"
   outbox:
+    check_delivery: "配信を確認できません。再試行する前に会話を確認してください。"
     unreadable: "保存したメッセージを読み込めませんでした"
   org:
     not_saved: "%{file} は保存されていません"

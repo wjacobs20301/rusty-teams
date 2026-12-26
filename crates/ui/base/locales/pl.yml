@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Nie można połączyć się z Teams, ponawianie"
     personal_account_unsupported: "Zalogowano się osobistym kontem Microsoft. Aplikacja szuka jego sesji Teams Free. Możesz też zalogować się kontem służbowym lub szkolnym."
   banner:
+    unsent: "Oczekujące %{pending} · Do sprawdzenia %{failed}"
     other_account: "Przeglądarka jest zalogowana na inne konto niż ta aplikacja. Nic nie zostanie zsynchronizowane, dopóki nie wrócisz do właściwego konta."
     connecting: Łączenie...
     reconnecting: Ponowne łączenie...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Dzisiaj %{time}"
   outbox:
+    check_delivery: "Dostarczenie niepewne. Sprawdź rozmowę przed ponowieniem."
     unreadable: "Nie udało się odczytać zapisanej wiadomości"
   org:
     not_saved: "Nie zapisano: %{file}"

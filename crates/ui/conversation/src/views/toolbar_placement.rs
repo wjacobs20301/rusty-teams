@@ -10,7 +10,7 @@ pub type TimelineBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 pub type PostMessageBounds = Rc<RefCell<HashMap<String, Bounds<Pixels>>>>;
 
 pub const TOOLBAR_HEIGHT: f32 = 36.;
-const TOOLBAR_GAP: f32 = 4.;
+const TOOLBAR_GAP: f32 = 2.;
 const SLOT_HEIGHT: f32 = TOOLBAR_HEIGHT + 2. * TOOLBAR_GAP;
 
 pub fn toolbar_slot(id: ElementId, hover: HoverChange, bar: impl IntoElement) -> Stateful<Div> {

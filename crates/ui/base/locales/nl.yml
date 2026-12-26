@@ -846,6 +846,7 @@ auth:
     cannot_reach: Teams is niet bereikbaar, er wordt opnieuw geprobeerd
     personal_account_unsupported: "Je bent aangemeld met een persoonlijk Microsoft-account. De app zoekt de bijbehorende Teams Free-sessie. Je kunt je ook aanmelden met een werk- of schoolaccount."
   banner:
+    unsent: "%{pending} in afwachting · %{failed} te controleren"
     connecting: Verbinden...
     reconnecting: Opnieuw verbinden...
     offline: Er is iets misgegaan bij het verbinden met Teams. Verbind opnieuw om het gesprek voort te zetten.

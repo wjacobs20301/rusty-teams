@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Nedá sa spojiť s Teams, skúša sa znova"
     personal_account_unsupported: "Prihlásili ste sa osobným účtom Microsoft. Aplikácia hľadá jeho reláciu Teams Free. Môžete sa prihlásiť aj pracovným alebo školským účtom."
   banner:
+    unsent: "Čakajúce %{pending} · Na kontrolu %{failed}"
     other_account: "Prehliadač je prihlásený iným účtom ako táto aplikácia. Nič sa nesynchronizuje, kým sa naň nevrátite."
     connecting: Pripája sa...
     reconnecting: Znova sa pripája...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Dnes %{time}"
   outbox:
+    check_delivery: "Doručenie je neisté. Pred ďalším pokusom skontrolujte konverzáciu."
     unreadable: "Uloženú správu sa nepodarilo prečítať"
   org:
     not_saved: "%{file} nebol uložený"

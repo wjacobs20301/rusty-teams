@@ -473,6 +473,7 @@ pub struct AppState {
     pub chat_settings: teams_core::ChatSettingsDocument,
     pub markdown_mode: bool,
     pub actions_on_right_click: bool,
+    pub(crate) outbox_counts: (i64, i64),
     pub channel_post_order: crate::chat_settings_actions::ChannelPostOrder,
     marking_channels_read: bool,
     pub status_icons: crate::chat_settings_actions::StatusIcons,
@@ -976,6 +977,7 @@ impl AppState {
             chat_settings,
             markdown_mode,
             actions_on_right_click,
+            outbox_counts: (0, 0),
             channel_post_order,
             marking_channels_read: false,
             status_icons,
@@ -1035,6 +1037,7 @@ impl AppState {
             spellcheck: Default::default(),
             section_changes: crate::section_actions::SectionChanges::default(),
         };
+        state.outbox_counts = state.store.outbox_counts().unwrap_or_default();
         state.local_previews = load_local_previews(&state.store);
         let (downloads, downloads_history_loaded) =
             crate::download_actions::load_saved_downloads(&state.store);

@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "無法連線至 Teams，正在重試"
     personal_account_unsupported: "您使用的是個人 Microsoft 帳戶。應用程式正在尋找其 Teams Free 工作階段。您也可以使用工作或學校帳戶登入。"
   banner:
+    unsent: "%{pending} 則待傳送 · %{failed} 則待檢查"
     other_account: "瀏覽器登入的帳戶與此應用程式不同。切換回原帳戶之前不會同步任何內容。"
     connecting: 連線中...
     reconnecting: 重新連線中...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "今天 %{time}"
   outbox:
+    check_delivery: "無法確認送達。請先檢查交談再重試。"
     unreadable: "無法讀取已儲存的訊息"
   org:
     not_saved: "未儲存 %{file}"

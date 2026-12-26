@@ -196,12 +196,17 @@ fn reactions_submenu(
         move |mut menu, _, _| {
             for reaction in Reaction::ALL {
                 let app = app.clone();
+                let glyph = reaction_glyph(&reaction);
+                let label = reaction_text(reaction.name());
+                let title = label.clone();
                 menu = menu.item(
-                    PopupMenuItem::new(format!(
-                        "{} {}",
-                        reaction_glyph(&reaction),
-                        reaction_text(reaction.name())
-                    ))
+                    PopupMenuItem::element(move |_, _| {
+                        gpui_kit::component::h_flex()
+                            .gap(px(6.))
+                            .child(crate::emoticons::picture(&glyph, 16.))
+                            .child(label.clone())
+                    })
+                    .aria_label(title)
                     .disabled(!can_react)
                     .on_click(move |_, _, cx| {
                         app.update(cx, |state, cx| {

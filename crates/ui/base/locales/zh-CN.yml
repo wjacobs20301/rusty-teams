@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "无法连接到 Teams，正在重试"
     personal_account_unsupported: "您使用的是个人 Microsoft 帐户。应用正在查找其 Teams Free 会话。您也可以使用工作或学校帐户登录。"
   banner:
+    unsent: "%{pending} 条待发送 · %{failed} 条待检查"
     other_account: "浏览器登录的帐户与此应用不同。切换回原帐户之前不会同步任何内容。"
     connecting: 正在连接…
     reconnecting: 正在重新连接…
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "今天 %{time}"
   outbox:
+    check_delivery: "无法确认送达。请先检查会话再重试。"
     unreadable: "无法读取待发送的消息"
   org:
     not_saved: "未保存 %{file}"

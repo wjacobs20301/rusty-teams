@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: Impossible de joindre Teams, nouvel essai
     personal_account_unsupported: "Vous vous êtes connecté avec un compte Microsoft personnel. L'application recherche sa session Teams Free. Vous pouvez aussi vous connecter avec un compte professionnel ou scolaire."
   banner:
+    unsent: "%{pending} en attente · %{failed} à vérifier"
     other_account: "Le navigateur est connecté avec un autre compte que cette application. Rien n'est synchronisé tant que vous n'y revenez pas."
     connecting: Connexion…
     reconnecting: Reconnexion…
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Aujourd'hui %{time}"
   outbox:
+    check_delivery: "Envoi incertain. Vérifiez la conversation avant de réessayer."
     unreadable: "Le message enregistré n'a pas pu être lu"
   org:
     not_saved: "%{file} non enregistré"

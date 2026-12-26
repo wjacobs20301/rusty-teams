@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: Teams'e ulaşılamıyor, yeniden deneniyor
     personal_account_unsupported: "Kişisel bir Microsoft hesabıyla oturum açtınız. Uygulama bu hesabın Teams Free oturumunu arıyor. İş veya okul hesabıyla da oturum açabilirsiniz."
   banner:
+    unsent: "%{pending} bekliyor · %{failed} incelenecek"
     other_account: "Tarayıcıda bu uygulamadakinden farklı bir hesapla oturum açılmış. O hesaba dönene kadar hiçbir şey eşitlenmez."
     connecting: Bağlanılıyor...
     reconnecting: Yeniden bağlanılıyor...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: Bugün %{time}
   outbox:
+    check_delivery: "Teslimat belirsiz. Yeniden denemeden önce konuşmayı kontrol edin."
     unreadable: Kaydedilen ileti okunamadı
   org:
     not_saved: "%{file} kaydedilmedi"

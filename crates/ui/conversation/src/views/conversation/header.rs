@@ -480,7 +480,7 @@ impl ConversationView {
                 header.child(progress_bar())
             })
             .children(back)
-            .when_some(self.open_thread_root(), |row, root| {
+            .when_some(self.mode_thread_root(), |row, root| {
                 row.child(self.follow_button(&root, cx))
             })
             .when(has_picture, |header| {

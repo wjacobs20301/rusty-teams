@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Teams에 연결할 수 없습니다. 다시 시도 중"
     personal_account_unsupported: "개인 Microsoft 계정으로 로그인했습니다. 앱이 Teams Free 세션을 찾고 있습니다. 회사 또는 학교 계정으로 로그인할 수도 있습니다."
   banner:
+    unsent: "대기 %{pending}개 · 확인 필요 %{failed}개"
     other_account: "브라우저가 이 앱과 다른 계정으로 로그인되어 있습니다. 원래 계정으로 돌아갈 때까지 아무것도 동기화되지 않습니다."
     connecting: "연결 중..."
     reconnecting: "다시 연결 중..."
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "오늘 %{time}"
   outbox:
+    check_delivery: "전송 여부가 불확실합니다. 다시 시도하기 전에 대화를 확인하세요."
     unreadable: "저장된 메시지를 읽을 수 없습니다"
   org:
     not_saved: "%{file} 저장되지 않음"

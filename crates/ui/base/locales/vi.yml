@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Không kết nối được với Teams, đang thử lại"
     personal_account_unsupported: "Bạn đã đăng nhập bằng tài khoản Microsoft cá nhân. Ứng dụng đang tìm phiên Teams Free của tài khoản đó. Bạn cũng có thể đăng nhập bằng tài khoản cơ quan hoặc trường học."
   banner:
+    unsent: "Отправляются: %{pending} · Требуют проверки: %{failed}"
     other_account: "Trình duyệt đang đăng nhập bằng tài khoản khác với ứng dụng này. Không có gì được đồng bộ cho đến khi bạn chuyển lại."
     connecting: "Đang kết nối..."
     reconnecting: "Đang kết nối lại..."
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Hôm nay %{time}"
   outbox:
+    check_delivery: "Проверьте, отправлено ли сообщение, прежде чем повторять попытку."
     unreadable: "Không đọc được tin nhắn đã lưu"
   org:
     not_saved: "Chưa lưu được %{file}"

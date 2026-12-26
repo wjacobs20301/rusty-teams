@@ -1597,6 +1597,7 @@ auth:
     cannot_reach: "Cannot reach Teams, trying again"
     personal_account_unsupported: "You signed in with a personal Microsoft account. The app is looking for its Teams Free session. You can also sign in with a work or school account."
   banner:
+    unsent: "%{pending} pending · %{failed} need review"
     other_account: "The browser is signed in with a different account than this app. Nothing is synced until you switch back to it."
     connecting: Connecting...
     reconnecting: Reconnecting...
@@ -2681,6 +2682,7 @@ state:
   viewer:
     today_time: "Today %{time}"
   outbox:
+    check_delivery: "Delivery uncertain. Check the conversation before retrying."
     unreadable: "The saved message could not be read"
   org:
     not_saved: "%{file} not saved"
