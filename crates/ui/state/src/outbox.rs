@@ -202,7 +202,7 @@ fn needs_review(
         let body = comparable(&plain_text(&m.body_html));
         // Uploaded images and quotes may be rewritten by the service.
         body == wanted
-            || (outgoing.reply.is_some() && body.ends_with(&wanted))
+            || (!outgoing.replies.is_empty() && body.ends_with(&wanted))
             || (outgoing.has_attachments()
                 && (body.contains('\u{fffc}')
                     || m.body_html.contains("<img")
@@ -1165,7 +1165,7 @@ mod tests {
         let check = |m: &MessageRecord, text: &str| {
             let outgoing = Outgoing {
                 draft: Draft::plain(text),
-                reply: None,
+                replies: vec![],
                 images: vec![],
                 ..reply_with_images()
             };
