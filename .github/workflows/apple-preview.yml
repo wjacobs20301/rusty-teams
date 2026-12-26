@@ -2,7 +2,6 @@ name: Apple Silicon preview
 on:
   push:
     branches: [macos-preview]
-    paths: [.github/workflows/apple-preview.yml, crates/**, scripts/build-macos.sh, Cargo.lock, Cargo.toml]
 permissions:
   contents: read
 env:
