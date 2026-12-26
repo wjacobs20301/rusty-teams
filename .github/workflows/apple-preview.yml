@@ -2,6 +2,10 @@ name: Apple Silicon preview
 on:
   push:
     branches: [macos-preview]
+    paths: [.github/workflows/apple-preview.yml, "crates/**", Cargo.lock, scripts/build-macos.sh]
+concurrency:
+  group: apple-silicon-preview
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
