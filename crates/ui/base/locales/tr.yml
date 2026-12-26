@@ -1738,6 +1738,13 @@ sidebar:
   quick_view:
     reminders: "Anımsatıcılar"
     reminders_empty: "Anımsatıcı yok. Bir iletinin ... menüsünde Bana hatırlat'ı kullanın."
+    threads: "Takip edilen konular"
+    threads_empty: "Yanıtları burada görmek için bir kanal konusunu takip edin."
+    caught_up: "Okunmamış konu yok."
+    unread_only: "Okunmamışlar"
+    show_all: "Tümünü göster"
+    follow: "Takip et"
+    unfollow: "Takibi bırak"
     mentions: Bahsetmeler
     drafts: Taslaklar
     saved: Kaydedilenler

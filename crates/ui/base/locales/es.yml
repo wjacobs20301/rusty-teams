@@ -947,6 +947,13 @@ sidebar:
     meetings: Chats de reunión
     muted: Silenciados
   quick_view:
+    threads: "Hilos seguidos"
+    threads_empty: "Sigue un hilo de canal para ver aquí las respuestas."
+    caught_up: "No hay hilos sin leer."
+    unread_only: "Solo sin leer"
+    show_all: "Mostrar todo"
+    follow: "Seguir"
+    unfollow: "Dejar de seguir"
     mentions: Menciones
     drafts: Borradores
     saved: Guardados

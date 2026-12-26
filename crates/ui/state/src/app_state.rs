@@ -37,6 +37,7 @@ const RECENT_MESSAGES_FOR_TYPING: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuickView {
+    FollowedThreads,
     Mentions,
     Drafts,
     Saved,
@@ -46,6 +47,7 @@ pub enum QuickView {
 impl QuickView {
     pub fn title(self) -> String {
         match self {
+            QuickView::FollowedThreads => app_base::ui_locale::tr("sidebar.quick_view.threads"),
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions"),
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved"),
@@ -55,6 +57,9 @@ impl QuickView {
 
     pub fn empty_text(self) -> String {
         match self {
+            QuickView::FollowedThreads => {
+                app_base::ui_locale::tr("sidebar.quick_view.threads_empty")
+            }
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions_empty"),
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts_empty"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved_empty"),
@@ -471,6 +476,7 @@ pub struct AppState {
     pub channel_post_order: crate::chat_settings_actions::ChannelPostOrder,
     marking_channels_read: bool,
     pub status_icons: crate::chat_settings_actions::StatusIcons,
+    pub followed_threads: Vec<crate::followed_threads::FollowedThread>,
     pub quick_view_displays: crate::quick_view_display::QuickViewDisplays,
     /// The app bar is folded into the menu button at every window width.
     pub app_bar_auto_collapse: bool,
@@ -776,6 +782,7 @@ impl AppState {
             crate::chat_settings_actions::stored_actions_on_right_click(&store);
         let channel_post_order = crate::chat_settings_actions::stored_channel_post_order(&store);
         let status_icons = crate::chat_settings_actions::stored_status_icons(&store);
+        let followed_threads = crate::followed_threads::load(&store);
         let quick_view_displays = crate::quick_view_display::QuickViewDisplays::stored(&store);
         let app_bar_auto_collapse =
             crate::chat_settings_actions::stored_app_bar_auto_collapse(&store);
@@ -972,6 +979,7 @@ impl AppState {
             channel_post_order,
             marking_channels_read: false,
             status_icons,
+            followed_threads,
             quick_view_displays,
             app_bar_auto_collapse,
             demo_chat_desktop: HashMap::new(),
@@ -3250,6 +3258,9 @@ impl AppState {
     }
 
     pub fn apply(&mut self, event: BackendEvent, cx: &mut Context<Self>) {
+        if let BackendEvent::Core(CoreEvent::MessagesChanged { conversation_id }) = &event {
+            self.track_channel_replies(conversation_id, cx);
+        }
         match event {
             BackendEvent::Connection(connection) => {
                 if matches!(connection, ConnectionState::LoginRequired) {

@@ -1738,6 +1738,13 @@ sidebar:
   quick_view:
     reminders: "Rappels"
     reminders_empty: "Aucun rappel. Utilisez Me le rappeler dans le menu ... d'un message."
+    threads: "Fils suivis"
+    threads_empty: "Suivez un fil de canal pour voir les réponses ici."
+    caught_up: "Aucun fil non lu."
+    unread_only: "Non lus"
+    show_all: "Tout afficher"
+    follow: "Suivre"
+    unfollow: "Ne plus suivre"
     mentions: Mentions
     drafts: Brouillons
     saved: Enregistrés
