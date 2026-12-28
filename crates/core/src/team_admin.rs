@@ -109,8 +109,12 @@ impl<R: Remote> SyncEngine<R> {
         self.folder_source()?
             .set_channel_layout(address.existing(), threaded)
             .await?;
-        self.store
-            .save_confirmed_channel_layout(channel_id, threaded)?;
+        if !self
+            .store
+            .save_confirmed_channel_layout(&team, channel_id, threaded)?
+        {
+            return Err(Error::Unsupported("channel changed during layout save"));
+        }
         let _ = self.events.send(CoreEvent::SidebarChanged);
         Ok(())
     }
