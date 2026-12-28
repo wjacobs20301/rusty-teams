@@ -16,7 +16,48 @@ pub struct ThreadStateRecord {
     pub unread_after: Option<i64>,
 }
 
+/// Lightweight index for the followed list. Full message bodies are loaded only for visible views.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ThreadPreview {
+    pub root: String,
+    pub latest: String,
+    pub updated: i64,
+}
+
 impl Store {
+    /// One pass per channel, including the root when there are no replies.
+    pub fn latest_thread_messages(
+        &self,
+        channel: &str,
+        roots: &[String],
+    ) -> Result<Vec<ThreadPreview>> {
+        if roots.is_empty() {
+            return Ok(Vec::new());
+        }
+        let connection = self.read()?;
+        let mut query=connection.prepare_cached(
+            "WITH ranked AS (
+                SELECT COALESCE(NULLIF(reply_to_id,''),message_id) AS root, message_id, created_at,
+                       ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(reply_to_id,''),message_id)
+                                          ORDER BY created_at DESC, message_id DESC) AS rn
+                FROM messages WHERE conversation_id=?1 AND deleted=0
+                  AND COALESCE(NULLIF(reply_to_id,''),message_id) IN (SELECT value FROM json_each(?2))
+            )
+            SELECT ranked.root, ranked.message_id, ranked.created_at FROM ranked
+            JOIN messages m ON m.conversation_id=?1 AND m.message_id=ranked.root
+            WHERE ranked.rn=1 AND m.deleted=0")?;
+        let ids = serde_json::to_string(roots).unwrap_or_default();
+        Ok(query
+            .query_map(params![channel, ids], |r| {
+                Ok(ThreadPreview {
+                    root: r.get(0)?,
+                    latest: r.get(1)?,
+                    updated: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Stores the state of the given threads. A thread the feed does not list (older than its page)
     /// keeps what it had, and so does a follow value the feed makes no statement about (`follow`
     /// is `None`): `Some(0)` says Teams has none. Returns whether anything differs from what was

@@ -1753,6 +1753,11 @@ sidebar:
     meetings: Chaty schôdzí
     muted: Stlmené
   quick_view:
+    threads: "Sledované vlákna"
+    threads_empty: "Sledujte vlákno kanála a tu uvidíte odpovede."
+    caught_up: "Žiadne neprečítané vlákna."
+    unread_only: "Len neprečítané"
+    show_all: "Zobraziť všetky"
     reminders: "Pripomienky"
     reminders_empty: "Žiadne pripomienky. Použite Pripomenúť v ponuke ... správy."
     mentions: Zmienenia

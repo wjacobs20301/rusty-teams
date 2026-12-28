@@ -1753,6 +1753,11 @@ sidebar:
     meetings: 会议聊天
     muted: 已静音
   quick_view:
+    threads: "关注的会话"
+    threads_empty: "关注频道中的会话，即可在此查看回复。"
+    caught_up: "没有未读会话。"
+    unread_only: "仅未读"
+    show_all: "显示全部"
     reminders: "提醒"
     reminders_empty: "没有提醒。请在消息的 ... 菜单中使用“提醒我”。"
     mentions: 提及

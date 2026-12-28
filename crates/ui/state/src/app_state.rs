@@ -37,6 +37,7 @@ const RECENT_MESSAGES_FOR_TYPING: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuickView {
+    FollowedThreads,
     Mentions,
     Drafts,
     Saved,
@@ -46,6 +47,7 @@ pub enum QuickView {
 impl QuickView {
     pub fn title(self) -> String {
         match self {
+            QuickView::FollowedThreads => app_base::ui_locale::tr("sidebar.quick_view.threads"),
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions"),
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved"),
@@ -55,6 +57,9 @@ impl QuickView {
 
     pub fn empty_text(self) -> String {
         match self {
+            QuickView::FollowedThreads => {
+                app_base::ui_locale::tr("sidebar.quick_view.threads_empty")
+            }
             QuickView::Mentions => app_base::ui_locale::tr("sidebar.quick_view.mentions_empty"),
             QuickView::Drafts => app_base::ui_locale::tr("sidebar.quick_view.drafts_empty"),
             QuickView::Saved => app_base::ui_locale::tr("sidebar.quick_view.saved_empty"),
@@ -3251,6 +3256,7 @@ impl AppState {
         self.sidebar_load.local_change();
         if let Ok(sidebar) = self.store.sidebar() {
             self.sidebar = sidebar;
+            self.refresh_followed_threads(cx);
             self.clear_badges_of_read_marks_on_their_way();
             self.apply_bot_titles();
         }
@@ -3270,6 +3276,7 @@ impl AppState {
         cx: &mut Context<Self>,
     ) {
         self.sidebar = loaded.sidebar;
+        self.refresh_followed_threads(cx);
         self.clear_badges_of_read_marks_on_their_way();
         self.apply_bot_titles();
         self.calls_list.invalidate();
@@ -3438,6 +3445,14 @@ impl AppState {
                 CoreEvent::MessagesChanged { conversation_id }
                 | CoreEvent::ReceiptsChanged { conversation_id },
             ) => {
+                if self
+                    .sidebar
+                    .teams
+                    .iter()
+                    .any(|team| team.threaded_channel_ids.contains(&conversation_id))
+                {
+                    self.refresh_followed_threads(cx);
+                }
                 self.clear_typists_who_sent(&conversation_id, cx);
                 self.refresh_language_stamps(&conversation_id, cx);
                 cx.emit(AppEvent::Messages(conversation_id));

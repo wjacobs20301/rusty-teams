@@ -16,6 +16,8 @@ type PostKey = (String, String);
 pub struct PostFollows {
     states: HashMap<PostKey, PostFollowState>,
     requested: HashSet<PostKey>,
+    list: Vec<FollowedThread>,
+    refresh: Option<Task<()>>,
 }
 
 fn post_key(channel_id: &str, root_id: &str) -> PostKey {
@@ -81,7 +83,104 @@ pub fn thread_has_unread(record: &store::ThreadStateRecord, newest_reply_id: i64
         .is_some_and(|bookmark| newest_reply_id > bookmark)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct FollowedThread {
+    pub channel: String,
+    pub root: String,
+    pub latest: String,
+    pub unread: bool,
+    updated: i64,
+}
+
+fn followed_list(
+    store: &store::Store,
+    channels: Vec<String>,
+    known: HashMap<PostKey, PostFollowState>,
+) -> store::Result<Vec<FollowedThread>> {
+    let mut overrides = HashMap::<String, HashMap<String, PostFollowState>>::new();
+    for ((channel, root), value) in known {
+        overrides.entry(channel).or_default().insert(root, value);
+    }
+    let mut list = Vec::new();
+    for channel in channels {
+        let records = store.thread_states(&channel)?;
+        let mut follows = overrides.remove(&channel).unwrap_or_default();
+        let mut states = HashMap::new();
+        for record in records {
+            if let Some(value) = stored_follow(&record) {
+                follows.entry(record.root_id.clone()).or_insert(value);
+            }
+            states.insert(record.root_id.clone(), record);
+        }
+        let roots = follows
+            .into_iter()
+            .filter_map(|(root, value)| value.followed().then_some(root))
+            .collect::<Vec<_>>();
+        for preview in store.latest_thread_messages(&channel, &roots)? {
+            let unread = preview.latest != preview.root
+                && states.get(&preview.root).is_some_and(|record| {
+                    preview
+                        .latest
+                        .parse()
+                        .ok()
+                        .is_some_and(|id| thread_has_unread(record, id))
+                });
+            list.push(FollowedThread {
+                channel: channel.clone(),
+                root: preview.root,
+                latest: preview.latest,
+                updated: preview.updated,
+                unread,
+            });
+        }
+    }
+    list.sort_by(|a, b| {
+        b.updated
+            .cmp(&a.updated)
+            .then_with(|| a.channel.cmp(&b.channel))
+            .then_with(|| b.root.cmp(&a.root))
+    });
+    Ok(list)
+}
+
 impl AppState {
+    pub fn followed_threads(&self) -> &[FollowedThread] {
+        &self.post_follows.list
+    }
+    pub fn unread_threads(&self) -> usize {
+        self.followed_threads().iter().filter(|t| t.unread).count()
+    }
+
+    pub fn refresh_followed_threads(&mut self, cx: &mut Context<Self>) {
+        let channels = self
+            .sidebar
+            .teams
+            .iter()
+            .flat_map(|team| team.threaded_channel_ids.iter().cloned())
+            .collect::<Vec<_>>();
+        let store = self.store.clone();
+        let known = self.post_follows.states.clone();
+        // Dropping the previous task prevents a slower earlier snapshot winning a race.
+        self.post_follows.refresh = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(80))
+                .await;
+            let result = cx
+                .background_spawn(async move { followed_list(&store, channels, known) })
+                .await;
+            if let Ok(list) = result {
+                this.update(cx, |state, cx| {
+                    if list != state.post_follows.list {
+                        state.post_follows.list = list;
+                        cx.emit(crate::app_state::AppEvent::Sidebar);
+                        cx.notify();
+                    }
+                })
+                .ok();
+            }
+        }));
+    }
+
     /// A change made here or an answer of `getrcmetadata` first, then what the channel feed gave.
     pub fn post_follow_state(&self, channel_id: &str, root_id: &str) -> Option<PostFollowState> {
         let known = self
@@ -156,6 +255,7 @@ impl AppState {
                             .post_follows
                             .states
                             .insert(post_key(&channel, &root), *follow_state);
+                        state.refresh_followed_threads(cx);
                         cx.emit(crate::app_state::AppEvent::Directory);
                         cx.notify();
                     }
@@ -190,6 +290,7 @@ impl AppState {
             PostFollowState::ExplicitUnfollow
         };
         self.post_follows.states.insert(key.clone(), next);
+        self.refresh_followed_threads(cx);
         cx.emit(crate::app_state::AppEvent::Directory);
         cx.notify();
         let Some(engine) = engine_or_demo else {
@@ -212,6 +313,7 @@ impl AppState {
                     Some(previous) => state.post_follows.states.insert(key, previous),
                     None => state.post_follows.states.remove(&key),
                 };
+                state.refresh_followed_threads(cx);
                 cx.emit(crate::app_state::AppEvent::Directory);
                 cx.notify();
             },
@@ -312,5 +414,91 @@ mod tests {
         assert_eq!(follow_notice(true), "Notifications turned on");
         assert_eq!(follow_failure(false), "Couldn't turn off notifications");
         assert_eq!(follow_failure(true), "Couldn't turn on notifications");
+    }
+}
+
+#[cfg(test)]
+mod followed_list_tests {
+    use super::*;
+
+    fn message(channel: &str, id: i64, root: Option<&str>, deleted: bool) -> store::MessageRecord {
+        store::MessageRecord {
+            conversation_id: channel.into(),
+            message_id: id.to_string(),
+            reply_to_id: root.map(str::to_owned),
+            sender_id: None,
+            sender_name: None,
+            created_at: chrono::DateTime::from_timestamp_millis(id).unwrap(),
+            edited_at: None,
+            deleted,
+            body_html: String::new(),
+            attachments_json: "[]".into(),
+            reactions_json: "[]".into(),
+            mentions_json: "[]".into(),
+            sender_application_id: None,
+            links_json: "[]".into(),
+            subject: None,
+            call_event_json: None,
+            importance: Default::default(),
+        }
+    }
+
+    #[test]
+    fn followed_threads_across_channels_use_server_bookmarks_and_latest_visible_reply() {
+        let store = store::Store::open_in_memory().unwrap();
+        for (channel, follow, reply, bookmark) in
+            [("a", 1, 23, 23), ("b", 2, 55, 32), ("c", 3, 88, 1)]
+        {
+            store
+                .upsert_messages(&[
+                    message(channel, 1, None, false),
+                    message(channel, reply, Some("1"), false),
+                    message(channel, 99, Some("1"), true),
+                ])
+                .unwrap();
+            store
+                .upsert_thread_states(
+                    channel,
+                    &[store::ThreadStateRecord {
+                        root_id: "1".into(),
+                        follow: Some(follow),
+                        seen_reply_id: None,
+                        unread_after: Some(bookmark),
+                    }],
+                )
+                .unwrap();
+        }
+        let channels = || vec!["a".into(), "b".into(), "c".into()];
+        let list = followed_list(&store, channels(), HashMap::new()).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].channel, "b");
+        assert!(list[0].unread);
+        assert_eq!(list[1].latest, "23");
+        assert!(!list[1].unread);
+        let overrides = HashMap::from([
+            (post_key("a", "1"), PostFollowState::ExplicitUnfollow),
+            (post_key("c", "1"), PostFollowState::ExplicitFollow),
+        ]);
+        let changed = followed_list(&store, channels(), overrides).unwrap();
+        assert_eq!(changed.len(), 2);
+        assert_eq!(changed[0].channel, "c");
+    }
+
+    #[test]
+    fn followed_threads_include_old_roots_without_replies_and_skip_deleted_roots() {
+        let store = store::Store::open_in_memory().unwrap();
+        let mut posts = (1..=60)
+            .map(|id| message("a", id, None, id == 2))
+            .collect::<Vec<_>>();
+        posts.push(message("a", 65, Some("2"), false));
+        store.upsert_messages(&posts).unwrap();
+        let known = HashMap::from([
+            (post_key("a", "1"), PostFollowState::ExplicitFollow),
+            (post_key("a", "2"), PostFollowState::ExplicitFollow),
+        ]);
+        let list = followed_list(&store, vec!["a".into()], known).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].latest, "1");
+        assert!(!list[0].unread);
     }
 }
