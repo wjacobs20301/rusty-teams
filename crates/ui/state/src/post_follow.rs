@@ -92,7 +92,7 @@ pub struct FollowedThread {
     pub root: String,
     pub latest: String,
     pub unread: bool,
-    updated: i64,
+    pub updated: i64,
 }
 
 fn followed_list(
@@ -173,8 +173,8 @@ impl AppState {
             let result = receiver.await;
             this.update(cx, |state, cx| {
                 state.post_follows.discovering = false;
-                state.post_follows.discovered = Some(std::time::Instant::now());
                 if matches!(result, Ok(Ok(()))) {
+                    state.post_follows.discovered = Some(std::time::Instant::now());
                     state.refresh_followed_threads(cx);
                 } else {
                     log::warn!("Thread stream unavailable, showing cached channel feeds");
@@ -493,6 +493,32 @@ mod followed_list_tests {
             call_event_json: None,
             importance: Default::default(),
         }
+    }
+
+    #[test]
+    fn followed_threads_can_open_before_the_channel_is_cached() {
+        let store = store::Store::open_in_memory().unwrap();
+        let record = store::ThreadStateRecord {
+            root_id: "100".into(),
+            follow: Some(1),
+            seen_reply_id: Some(110),
+            unread_after: Some(104),
+        };
+        assert!(
+            store
+                .seed_discovered_threads("a", &[record.clone()])
+                .unwrap()
+        );
+        let list = followed_list(&store, vec!["a".into()], HashMap::new()).unwrap();
+        assert_eq!(list[0].latest, "100");
+        let delayed = store::ThreadStateRecord {
+            follow: Some(3),
+            seen_reply_id: None,
+            unread_after: None,
+            ..record.clone()
+        };
+        assert!(!store.seed_discovered_threads("a", &[delayed]).unwrap());
+        assert_eq!(store.thread_state("a", "100").unwrap(), Some(record));
     }
 
     #[test]

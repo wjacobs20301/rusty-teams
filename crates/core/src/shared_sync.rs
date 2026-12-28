@@ -49,7 +49,7 @@ impl<R: Remote> SyncEngine<R> {
                 }
             }
             for (channel, states) in results {
-                if self.store.upsert_thread_states(&channel, &states)? {
+                if self.store.seed_discovered_threads(&channel, &states)? {
                     self.announce(&channel, true);
                 }
             }

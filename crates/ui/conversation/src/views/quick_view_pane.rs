@@ -415,10 +415,33 @@ impl QuickViewPane {
                     .followed_threads()
                     .iter()
                     .filter_map(|t| {
-                        let m = messages.get_mut(&t.channel)?.remove(&t.latest)?;
-                        if m.deleted {
+                        if self.unread_only && !t.unread {
                             return None;
                         }
+                        let message = messages
+                            .get_mut(&t.channel)
+                            .and_then(|items| items.remove(&t.latest));
+                        if message.as_ref().is_some_and(|m| m.deleted) {
+                            return None;
+                        }
+                        let (author_id, author, time, preview) = match message {
+                            Some(m) => (
+                                m.sender_id,
+                                m.sender_name
+                                    .unwrap_or_else(|| tr("quick_view.unknown_author")),
+                                time_label(m.created_at, today, offset),
+                                store::plain_text(&m.body_html),
+                            ),
+                            None => (
+                                None,
+                                tr("conversation.thread_pane.threads"),
+                                DateTime::from_timestamp_millis(t.updated)
+                                    .filter(|_| t.updated > 0)
+                                    .map(|time| time_label(time, today, offset))
+                                    .unwrap_or_default(),
+                                tr("conversation.header.not_up_to_date"),
+                            ),
+                        };
                         let place = place_of(&state.sidebar, &t.channel)?;
                         Some(QuickRow {
                             conversation_id: t.channel.clone(),
@@ -430,17 +453,15 @@ impl QuickViewPane {
                             team_avatar: None,
                             presence_user: None,
                             is_group: false,
-                            author_id: m.sender_id,
-                            author: m
-                                .sender_name
-                                .unwrap_or_else(|| tr("quick_view.unknown_author")),
+                            author_id,
+                            author,
                             place: if t.unread {
                                 format!("● {place}")
                             } else {
                                 place
                             },
-                            time: time_label(m.created_at, today, offset),
-                            preview: store::plain_text(&m.body_html),
+                            time,
+                            preview,
                             saved: None,
                         })
                     })

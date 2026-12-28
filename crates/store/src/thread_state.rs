@@ -43,9 +43,12 @@ impl Store {
                 FROM messages WHERE conversation_id=?1 AND deleted=0
                   AND COALESCE(NULLIF(reply_to_id,''),message_id) IN (SELECT value FROM json_each(?2))
             )
-            SELECT ranked.root, ranked.message_id, ranked.created_at FROM ranked
-            JOIN messages m ON m.conversation_id=?1 AND m.message_id=ranked.root
-            WHERE ranked.rn=1 AND m.deleted=0")?;
+            SELECT requested.value, COALESCE(ranked.message_id,requested.value),
+                   COALESCE(ranked.created_at,CAST(requested.value AS INTEGER))
+            FROM json_each(?2) requested
+            LEFT JOIN ranked ON ranked.root=requested.value AND ranked.rn=1
+            LEFT JOIN messages m ON m.conversation_id=?1 AND m.message_id=requested.value
+            WHERE m.deleted IS NULL OR m.deleted=0")?;
         let ids = serde_json::to_string(roots).unwrap_or_default();
         Ok(query
             .query_map(params![channel, ids], |r| {
@@ -56,6 +59,34 @@ impl Store {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Discovery fills holes only. A batch may lack read markers and may have been
+    /// overtaken by a channel refresh. Never replace an existing channel-feed record.
+    pub fn seed_discovered_threads(
+        &self,
+        channel: &str,
+        states: &[ThreadStateRecord],
+    ) -> Result<bool> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        let mut changed = false;
+        {
+            let mut insert=transaction.prepare(
+                "INSERT INTO thread_state (conversation_id, root_id, follow, seen_reply_id, unread_after)
+                 VALUES (?1,?2,?3,?4,?5) ON CONFLICT(conversation_id,root_id) DO NOTHING")?;
+            for state in states {
+                changed |= insert.execute(params![
+                    channel,
+                    state.root_id,
+                    state.follow,
+                    state.seen_reply_id,
+                    state.unread_after
+                ])? > 0;
+            }
+        }
+        transaction.commit()?;
+        Ok(changed)
     }
 
     /// Stores the state of the given threads. A thread the feed does not list (older than its page)
