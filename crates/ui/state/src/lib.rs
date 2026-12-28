@@ -23,6 +23,7 @@ pub mod chat_members;
 pub mod chat_settings_actions;
 pub mod connection_banner;
 mod copilot_licence;
+pub mod create_team;
 pub mod data;
 pub mod default_reactions;
 pub mod delivery_options;
@@ -95,6 +96,7 @@ pub mod translation;
 pub mod translation_actions;
 pub mod typing;
 pub mod urgent_ack;
+pub mod voice_messages;
 mod warm_chats;
 #[cfg(windows)]
 pub mod webview_sign_in;

@@ -23,6 +23,7 @@ mod chat_paging;
 mod chat_send;
 mod chat_settings_sync;
 mod cloud_files;
+mod code_detect;
 mod code_languages;
 mod compose_drafts;
 mod confirmed_reads;
@@ -76,6 +77,7 @@ pub mod roster_event;
 mod scheduled;
 mod search;
 mod server_search;
+mod shared_sync;
 mod sidebar_sync;
 mod skin_tone;
 mod spans;
@@ -87,6 +89,7 @@ mod time_zone;
 mod translate_sync;
 mod translation;
 mod user_writes;
+mod voice_notes;
 mod youtube;
 
 pub use actions::{OpenedPost, RecoveredChat, SentMessage};
@@ -150,14 +153,16 @@ pub use chatsvc::{
     WorkLocation, WorkLocationKind, WorkLocationSource,
 };
 pub use chatsvc::{
-    ChannelPrivacy, ChatSection, ChatSectionSettings, JoinableTeam, JoinedByCode, LeaveTeamOutcome,
-    RecordingPolicy, TeamMemberChange, TeamMemberOutcome,
+    ChannelPrivacy, ChatSection, ChatSectionSettings, CreateTeamOutcome, JoinableTeam,
+    JoinedByCode, LeaveTeamOutcome, RecordingPolicy, TeamCreation, TeamMemberChange,
+    TeamMemberOutcome, TeamPrivacy,
 };
 pub use chatsvc::{
     Language, LanguageSettings, MessageLanguage, Translation, TranslationBehavior,
     TranslationStatus, TranslationTrigger, authoring_patch, behavior_patch, language_code,
     parse_language_settings, target_patch,
 };
+pub use code_detect::detect_code_language;
 pub use code_languages::{CODE_LANGUAGES, CodeLanguage, PLAIN_LANGUAGE, code_language};
 pub use compose_drafts::{
     ComposeContent, compose_content, compose_content_with_files, compose_draft_record,
@@ -170,6 +175,7 @@ pub use default_reactions::{
     store_account_default_reactions,
 };
 pub use download::LibraryFile;
+pub use draft::is_explicit_plain_fence;
 pub use draft::{
     CODE_HEADER_MARK, CUSTOM_EMOJI_MARK, Draft, DraftLine, Edit, FONT_COLORS, FormatState,
     HIGHLIGHT_COLORS, INDENT_PIXELS, LineKind, MAX_DEPTH, MAX_INDENT, Mark, MarkKind, OBJECT_MARK,
@@ -251,10 +257,15 @@ pub use stored::{
 pub use table::{
     Cell, CellPlace, MergedCell, PICKER_COLUMNS, PICKER_ROWS, TABLE_MARK, Table, TableEdit,
 };
-pub use team_admin::{MAX_CHANNEL_DESCRIPTION_LENGTH, MAX_CHANNEL_NAME_LENGTH};
+pub use team_admin::{
+    MAX_CHANNEL_DESCRIPTION_LENGTH, MAX_CHANNEL_NAME_LENGTH, MAX_TEAM_NAME_LENGTH,
+};
 pub use teams_quote::chatsvc_kept_html;
 pub use time_zone::{local_time, utc_from_zone};
 pub use translation::{
     FALLBACK_TARGET, LanguageStamp, confident_language, default_target, language_name, min_chars,
     offered_language,
+};
+pub use voice_notes::{
+    VOICE_FILE_NAME, VoiceNote, VoicePost, card_id as voice_card_id, voice_notes,
 };

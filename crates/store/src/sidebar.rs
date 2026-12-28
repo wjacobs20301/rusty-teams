@@ -290,6 +290,54 @@ impl Store {
         Ok(())
     }
 
+    /// Only edit a verified standard channel with channel editing rights.
+    pub fn editable_channel_layout(&self, id: &str) -> Result<Option<(String, bool)>> {
+        let connection = self.read()?;
+        Ok(connection
+            .prepare_cached(
+                "SELECT g.id, l.threaded FROM channels c
+             JOIN channel_layout l ON l.channel_id = c.id
+             JOIN team_layout t ON t.team_id = c.team_id
+             JOIN meta m ON m.key = 'verified_team_thread:' || c.team_id
+             JOIN channels g ON g.id = m.value AND g.team_id = c.team_id
+             WHERE c.id = ?1 AND lower(c.membership_type) = 'standard'
+               AND t.edit_channel = 1 AND l.general = 0 AND l.substrate_group_id IS NULL
+               AND g.id <> c.id AND g.id <> ''",
+            )?
+            .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .next()
+            .transpose()?)
+    }
+
+    pub fn save_confirmed_channel_layout(
+        &self,
+        team_thread: &str,
+        id: &str,
+        threaded: bool,
+    ) -> Result<bool> {
+        Ok(self.lock()?.execute(
+            "UPDATE channel_layout SET threaded=?2 WHERE channel_id=?1 AND general=0
+             AND substrate_group_id IS NULL AND EXISTS (
+                SELECT 1 FROM channels c
+                JOIN meta m ON m.key='verified_team_thread:' || c.team_id
+                JOIN channels g ON g.id=m.value AND g.team_id=c.team_id
+                WHERE c.id=?1 AND lower(c.membership_type)='standard' AND g.id=?3 AND g.id<>c.id
+             )",
+            params![id, threaded, team_thread],
+        )? == 1)
+    }
+
+    /// Whether Teams lays the channel out as Threads (`modality`), false while that is not known.
+    pub fn channel_threaded(&self, channel_id: &str) -> Result<bool> {
+        let connection = self.read()?;
+        Ok(connection
+            .prepare_cached("SELECT threaded FROM channel_layout WHERE channel_id = ?1")?
+            .query_map(params![channel_id], |row| row.get::<_, bool>(0))?
+            .next()
+            .transpose()?
+            .unwrap_or(false))
+    }
+
     /// The team's own thread id, which Teams' CSA routes take: the id of its General channel.
     pub fn team_thread_id(&self, team_id: &str) -> Result<Option<String>> {
         let connection = self.read()?;
@@ -506,7 +554,38 @@ fn sort_key(name: &str) -> (Vec<(u8, u32)>, String) {
 #[cfg(test)]
 mod tests {
     use super::{compare_names, folded_name, name_sort_key};
+    use crate::store::Store;
     use std::cmp::Ordering;
+
+    #[test]
+    fn a_channel_is_threaded_only_when_its_layout_says_so() {
+        use crate::models::{ChannelLayoutRecord, TeamLayoutRecord, TeamRights};
+        let store = Store::open_in_memory().unwrap();
+        let channel = |channel_id: &str, threaded| ChannelLayoutRecord {
+            channel_id: channel_id.into(),
+            general: false,
+            hidden: false,
+            tabs: Vec::new(),
+            notifications: Default::default(),
+            substrate_group_id: None,
+            threaded,
+        };
+        assert!(
+            !store.channel_threaded("19:a").unwrap(),
+            "unknown: not threaded"
+        );
+        store
+            .replace_team_layout(&[TeamLayoutRecord {
+                team_id: "t".into(),
+                copy_blocked: false,
+                hidden: false,
+                rights: TeamRights::default(),
+                channels: vec![channel("19:a", true), channel("19:b", false)],
+            }])
+            .unwrap();
+        assert!(store.channel_threaded("19:a").unwrap());
+        assert!(!store.channel_threaded("19:b").unwrap());
+    }
 
     #[test]
     fn names_compare_like_a_person_reads_them() {

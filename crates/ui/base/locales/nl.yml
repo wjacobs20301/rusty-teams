@@ -555,6 +555,7 @@ calls:
     microphone: Microfoon
     speaker: Luidspreker
     mute_speaker: "Luidspreker dempen"
+    unmute_speaker: "Dempen van luidspreker opheffen"
     return_main: Terug naar de hoofdvergadering
     breakout_room: Deelsessie
     on_hold: In de wacht
@@ -613,6 +614,7 @@ calls:
     room_unavailable: "Niet beschikbaar"
     rooms_series_hint: "De beschikbaarheid geldt voor de eerste vergadering. Een ruimte kan een reeks zonder einddatum weigeren."
     rooms_not_booked: "Vergadering gemaakt, maar in geen enkele Outlook-agenda opgeslagen. De ruimten zijn daarom mogelijk niet gereserveerd. %{url}"
+    options_not_set: "Niet alle opties van de vergadering konden worden ingesteld. Open de vergadering om ze te controleren."
     err_repeat_until: "De reeks kan niet eindigen voor de eerste vergadering."
     recurring: "Terugkerend"
     repeat_every: "Interval"
@@ -1044,3 +1046,17 @@ attachments:
 chat_pop_out:
   new_window: "Openen in nieuw venster"
   new_window_thread: "Gesprek openen in nieuw venster"
+members:
+  participants: "Deelnemers"
+  participants_count: "Deelnemers (%{count})"
+  agents_count: "Agents (%{count})"
+  agent: "Agent"
+  remove_agent_detail: "De app van de agent wordt uit deze chat verwijderd."
+errors:
+  core:
+    no_agent_entitlement: "deze agent heeft geen app in de chat om te verwijderen"
+
+channel_dialog:
+  layout: "Kanaalindeling"
+  layout_shared: "De indeling verandert voor iedereen in dit kanaal."
+  layout_failed: "Teams kon de wijziging niet bevestigen. Vernieuw het kanaal."

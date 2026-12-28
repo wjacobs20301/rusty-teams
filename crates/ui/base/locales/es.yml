@@ -566,6 +566,7 @@ calls:
     microphone: Micrófono
     speaker: Altavoz
     mute_speaker: "Silenciar altavoz"
+    unmute_speaker: "Activar el sonido del altavoz"
     return_main: Volver a la reunión principal
     breakout_room: Sala para grupos pequeños
     on_hold: En espera
@@ -625,6 +626,7 @@ calls:
     room_unavailable: "No disponible"
     rooms_series_hint: "La disponibilidad es para la primera reunión. Una sala puede rechazar una serie sin fecha de finalización."
     rooms_not_booked: "Reunión creada, pero no se guardó en ningún calendario de Outlook, así que es posible que las salas no estén reservadas. %{url}"
+    options_not_set: "No se pudieron establecer todas las opciones de la reunión. Abre la reunión para comprobarlas."
     err_repeat_until: "La serie no puede terminar antes de su primera reunión."
     recurring: "Periódica"
     repeat_every: "Repetir cada"
@@ -1059,3 +1061,17 @@ proposal:
 chat_pop_out:
   new_window: "Abrir en una ventana nueva"
   new_window_thread: "Abrir la conversación en una ventana nueva"
+members:
+  participants: "Participantes"
+  participants_count: "Participantes (%{count})"
+  agents_count: "Agentes (%{count})"
+  agent: "Agente"
+  remove_agent_detail: "La aplicación del agente se elimina de este chat."
+errors:
+  core:
+    no_agent_entitlement: "este agente no tiene ninguna aplicación en el chat que eliminar"
+
+channel_dialog:
+  layout: "Diseño del canal"
+  layout_shared: "El diseño cambiará para todos los miembros del canal."
+  layout_failed: "Teams no pudo confirmar el cambio. Actualiza el canal."

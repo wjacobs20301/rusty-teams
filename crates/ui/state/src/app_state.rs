@@ -227,6 +227,8 @@ pub struct ColdStartAccountChange {
 pub struct Mode {
     pub demo: bool,
     pub read_only: bool,
+    /// Nobody sits in front of this start: no window, no calls, no status of its own.
+    pub no_window: bool,
     pub demo_sync: Option<std::time::Duration>,
     /// Active Teams product path (ADR 0031). Default is work.
     pub context: crate::account_context::TeamsContext,
@@ -374,6 +376,11 @@ pub struct AppState {
     pub quick_view: Option<QuickView>,
     pub manage_team: Option<crate::manage_team::ManageTeam>,
     pub join_teams: Option<crate::join_teams::JoinTeams>,
+    /// `None` when the organization does not let the user create teams, or did not tell yet.
+    pub team_creation: Option<teams_core::TeamCreation>,
+    pub(crate) team_creation_known: bool,
+    /// Teams was asked for a new team and has not answered. Closing the form does not take it back.
+    pub creating_team: bool,
     pub search_page: Option<crate::search_page::SearchPage>,
     pub scheduled: Vec<ScheduledDraft>,
     pub scheduled_polling: bool,
@@ -467,6 +474,8 @@ pub struct AppState {
     pub system_mic: crate::call::system_mic::SystemMic,
     pub call_count: u64,
     pub call_share_sound: bool,
+    /// The call has the sound choice of one share, not the saved one.
+    pub(crate) call_share_sound_once: Option<bool>,
     pub recording_policy: teams_core::RecordingPolicy,
     pub allow_priority_messages: bool,
     pub account_sounds: Option<chatsvc::sound_settings::SoundSettings>,
@@ -501,7 +510,10 @@ pub struct AppState {
     pub call_camera: calling::DeviceChoice,
     pub call_input: calling::DeviceChoice,
     pub call_output: calling::DeviceChoice,
-    pub call_speaker: crate::call::SpeakerLevel,
+    /// The volume of the last call, in percent. The next one starts with it, as in Teams.
+    pub(crate) call_volume: u8,
+    /// What the output plays at now, in percent. All calls share it.
+    pub(crate) call_heard: u8,
     /// The device that also rings on incoming calls.
     pub second_ringer: Option<crate::call::second_ringer::SecondRinger>,
     /// Whether the mute button of a USB headset mutes the call. Windows only.
@@ -893,6 +905,9 @@ impl AppState {
             quick_view: None,
             manage_team: None,
             join_teams: None,
+            team_creation: None,
+            team_creation_known: false,
+            creating_team: false,
             search_page: None,
             scheduled: Vec::new(),
             scheduled_polling: false,
@@ -971,6 +986,7 @@ impl AppState {
             system_mic: Default::default(),
             call_count: 0,
             call_share_sound: false,
+            call_share_sound_once: None,
             recording_policy: teams_core::RecordingPolicy::default(),
             allow_priority_messages: true,
             account_sounds: None,
@@ -1005,7 +1021,8 @@ impl AppState {
             call_camera: calling::DeviceChoice::SystemDefault,
             call_input: calling::DeviceChoice::SystemDefault,
             call_output: calling::DeviceChoice::SystemDefault,
-            call_speaker: crate::call::SpeakerLevel::default(),
+            call_volume: crate::call::SpeakerLevel::default().volume,
+            call_heard: crate::call::SpeakerLevel::default().heard(),
             second_ringer: None,
             headset_buttons: true,
             call_mic: calling::MicSettings::default(),
@@ -1416,6 +1433,7 @@ impl AppState {
                 if state.fetch_avatars_from_backend(to_fetch, cx) {
                     changed = true;
                 }
+                state.release_retired_avatar_textures(cx);
                 if changed {
                     cx.emit(AppEvent::Directory);
                     cx.notify();
@@ -1434,6 +1452,7 @@ impl AppState {
             let done = data::fetch_avatars(&engine, keys.clone());
             self.on_done(done, cx, move |state, cx| {
                 state.resolve_pending_avatars(&keys);
+                state.release_retired_avatar_textures(cx);
                 cx.emit(AppEvent::Directory);
                 cx.notify();
             });
@@ -1525,6 +1544,7 @@ impl AppState {
                             }
                             None => false,
                         };
+                        state.release_retired_avatar_textures(cx);
                         if changed {
                             cx.emit(AppEvent::Directory);
                             cx.notify();
@@ -2044,6 +2064,20 @@ impl AppState {
         )
     }
 
+    pub(crate) fn release_retired_avatar_textures(&mut self, cx: &mut Context<Self>) {
+        let retired = self.directory.drain_retired_avatar_textures();
+        if retired.is_empty() {
+            return;
+        }
+        // Invalidate cached scenes before freeing atlas tiles, matching emoticon picker eviction.
+        cx.refresh_windows();
+        cx.defer(move |cx| {
+            for texture in retired {
+                cx.drop_image(texture, None);
+            }
+        });
+    }
+
     fn resolve_pending_avatars(&mut self, requested: &[String]) {
         for user_id in self.directory.pending_avatars() {
             match self.cached_avatar_for_mode(&user_id).state {
@@ -2055,7 +2089,13 @@ impl AppState {
     }
 
     fn sync_presence(&mut self) -> Vec<String> {
-        let user_ids = self.directory.requested_presence_ids();
+        let mut user_ids = self.directory.requested_presence_ids();
+        let mut seen: HashSet<String> = user_ids.iter().cloned().collect();
+        for person in &self.followed_presence {
+            if seen.insert(person.user_id.clone()) {
+                user_ids.push(person.user_id.clone());
+            }
+        }
         self.sync_presence_for(&user_ids, true)
     }
 
@@ -2206,7 +2246,7 @@ impl AppState {
     }
 
     fn ensure_personal_call_launcher(&mut self, cx: &mut Context<Self>) {
-        if self.call_launcher.is_some() || self.mode.read_only {
+        if self.call_launcher.is_some() || self.mode.read_only || self.mode.no_window {
             return;
         }
         let Some(session) = self.personal_session.clone() else {
@@ -2267,6 +2307,7 @@ impl AppState {
             return;
         }
         let generation = self.personal_realtime_generation;
+        let somebody_there = !self.mode.no_window;
         cx.spawn(async move |this, cx| {
             let retry = Arc::new(tokio::sync::Notify::new());
             let start_retry = retry.clone();
@@ -2275,6 +2316,7 @@ impl AppState {
             let started = app_base::runtime::spawn(async move {
                 let config = RealtimeConfig {
                     retry: Some(start_retry),
+                    initially_active: somebody_there,
                     ..RealtimeConfig::personal()
                 };
                 Realtime::start_with(&session, config).await
@@ -2561,6 +2603,7 @@ impl AppState {
         {
             return;
         }
+        self.directory.trim_requested_presence();
         let mut seen = HashSet::new();
         let mut ids = Vec::new();
         for id in self.directory.requested_presence_ids() {
@@ -2694,6 +2737,7 @@ impl AppState {
             let failed = section_change_failed(saved.await);
             this.update(cx, |state, cx| {
                 state.reload_directory();
+                state.release_retired_avatar_textures(cx);
                 if failed {
                     state.raise_notice(app_base::ui_locale::tr("chat_menu.move_failed"), None, cx);
                 }
@@ -2844,7 +2888,9 @@ impl AppState {
                 state
                     .work_read_marks
                     .finish(&conversation_id, sent, std::time::Instant::now());
-                state.reload_sidebar(cx);
+                // Discard stale loads so they cannot restore the unread badge.
+                state.sidebar_load.local_change();
+                state.reload_sidebar_after_sync(cx);
                 match result {
                     Ok(Ok(Ok(()))) => {}
                     Ok(Ok(Err(error))) => log::warn!(
@@ -3230,6 +3276,7 @@ impl AppState {
         self.calls_list.invalidate();
         if !self.mode.demo {
             self.reload_directory();
+            self.release_retired_avatar_textures(cx);
             self.load_own_time_zone(cx);
         }
         cx.emit(AppEvent::Sidebar);
@@ -3248,6 +3295,7 @@ impl AppState {
         let mut presence_changed = false;
         if !self.mode.demo {
             presence_changed = self.reload_directory_without_unread();
+            self.release_retired_avatar_textures(cx);
             self.ensure_personal_call_launcher(cx);
             self.directory.unread_counts = loaded.unread.counts;
             self.directory.unread_importance = loaded.unread.importance;
@@ -3376,6 +3424,9 @@ impl AppState {
                     .is_some_and(|previous| !Arc::ptr_eq(previous, &engine))
                 {
                     self.cancel_org_foreground_operations();
+                    self.team_creation = None;
+                    self.team_creation_known = false;
+                    self.creating_team = false;
                 }
                 self.engine = Some(engine);
                 if !self.custom_emoji.is_empty() {
@@ -3389,12 +3440,14 @@ impl AppState {
                 self.resend_outbox(cx);
                 self.refresh_scheduled(cx);
                 self.refresh_copilot_licence(cx);
+                self.refresh_team_creation(cx);
                 self.refresh_account_settings(cx);
                 let waiting = self.directory.waiting_presence_ids();
                 self.request_presence(waiting, cx);
                 let waiting_avatars = self.directory.take_avatars_waiting_refresh();
                 self.fetch_avatars_from_backend(waiting_avatars, cx);
                 self.watch_followed_presence(cx);
+                self.sync_followed(cx);
                 self.refresh_own_status(cx);
                 cx.emit(AppEvent::Status);
             }
@@ -3482,6 +3535,7 @@ impl AppState {
                                     changed = true;
                                 }
                             }
+                            state.release_retired_avatar_textures(cx);
                             if changed {
                                 cx.emit(AppEvent::Directory);
                                 cx.notify();
@@ -3501,10 +3555,12 @@ impl AppState {
             BackendEvent::Core(CoreEvent::PresenceStatusChanged(status)) => {
                 self.apply_own_status(status, cx);
                 self.reload_directory();
+                self.release_retired_avatar_textures(cx);
             }
             BackendEvent::Core(_) => {
                 if !self.mode.demo {
                     self.reload_directory();
+                    self.release_retired_avatar_textures(cx);
                 }
                 cx.emit(AppEvent::Directory);
             }
@@ -3584,6 +3640,7 @@ impl AppState {
                 if full {
                     // Teams may not have answered before the sign-in; an answer it gave is reused.
                     self.refresh_copilot_licence(cx);
+                    self.refresh_team_creation(cx);
                 }
                 let first = self.last_sync.is_none();
                 self.last_sync = Some(at);

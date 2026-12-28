@@ -14,6 +14,9 @@ pub mod camera_default;
 pub(crate) mod camera_dshow;
 #[cfg(windows)]
 mod camera_dshow_windows;
+pub(crate) mod camera_pipewire;
+#[cfg(target_os = "linux")]
+mod camera_pipewire_linux;
 pub mod candidates;
 pub mod captions;
 pub mod capture;
@@ -98,7 +101,10 @@ pub mod video_quality;
 pub mod video_receive;
 pub mod video_send;
 pub mod voice_bands;
+mod voice_file;
 pub mod voice_high_pass;
+mod voice_meter;
+pub mod voice_recording;
 pub mod wav_dump;
 #[cfg(target_os = "linux")]
 pub mod wayland_dmabuf;
@@ -123,7 +129,7 @@ pub use error::{Error, Result};
 pub use health::{CallHealth, HealthSample, Limitation, NetworkLevel, TransportDetails};
 pub use hold::HoldState;
 pub use level::SpeakingDetector;
-pub use meeting_options::{MeetingOptions, OptionWrite};
+pub use meeting_options::{MeetingOptions, OptionPicks, OptionWrite};
 pub use meeting_timer::{
     DEFAULT_TIMER_DURATION_MS, MAX_TIMER_DURATION_MS, MIN_TIMER_DURATION_MS, MeetingTimerAction,
     MeetingTimerState, TimerStatus, TimerTone, format_countdown, now_epoch_ms,
@@ -143,7 +149,9 @@ pub use signaling::{Callee, MeetingTarget};
 pub use sound_capture::LoopbackKind;
 pub use state::{CallSignal, CallState, EndReason};
 pub use transfer::Replacement;
-pub use video_frame::{VideoHub, VideoKey, VideoPicture};
+pub use video_frame::{
+    VideoHub, VideoKey, VideoPicture, VideoPixelFormat, VideoSurface, YuvPicture,
+};
 pub use video_layout::{TileDetail, VideoWant};
 pub use video_quality::VideoQuality;
 pub use video_send::VideoMode;

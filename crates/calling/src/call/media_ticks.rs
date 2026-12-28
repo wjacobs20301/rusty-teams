@@ -305,7 +305,9 @@ pub(super) async fn on_stats(
             share_in_packets: snapshot.share_inbound_packets,
             share_out_packets: snapshot.share_outbound_packets,
             audio: crate::diagnostics::AudioCounters {
-                collected_ms: Some(timeline.elapsed_ms()),
+                collected_ms: snapshot.collected.then(|| timeline.elapsed_ms()),
+                in_voice: crate::voice_meter::text(crate::voice_meter::RECEIVED.read()),
+                out_voice: crate::voice_meter::text(crate::voice_meter::SENT.read()),
                 ..snapshot.audio.clone()
             },
         }));
