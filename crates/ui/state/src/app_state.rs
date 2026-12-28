@@ -3445,12 +3445,11 @@ impl AppState {
                 CoreEvent::MessagesChanged { conversation_id }
                 | CoreEvent::ReceiptsChanged { conversation_id },
             ) => {
-                if self
-                    .sidebar
-                    .teams
-                    .iter()
-                    .any(|team| team.threaded_channel_ids.contains(&conversation_id))
-                {
+                if self.sidebar.teams.iter().any(|team| {
+                    team.channels
+                        .iter()
+                        .any(|channel| channel.id == conversation_id)
+                }) {
                     self.refresh_followed_threads(cx);
                 }
                 self.clear_typists_who_sent(&conversation_id, cx);

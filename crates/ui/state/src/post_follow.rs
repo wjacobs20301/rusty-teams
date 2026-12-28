@@ -17,7 +17,8 @@ pub struct PostFollows {
     states: HashMap<PostKey, PostFollowState>,
     requested: HashSet<PostKey>,
     list: Vec<FollowedThread>,
-    refresh: Option<Task<()>>,
+    refreshing: bool,
+    pending: bool,
 }
 
 fn post_key(channel_id: &str, root_id: &str) -> PostKey {
@@ -152,33 +153,44 @@ impl AppState {
     }
 
     pub fn refresh_followed_threads(&mut self, cx: &mut Context<Self>) {
+        if self.post_follows.refreshing {
+            self.post_follows.pending = true;
+            return;
+        }
+        self.post_follows.refreshing = true;
+        let store = self.store.clone();
+        let known = self.post_follows.states.clone();
         let channels = self
             .sidebar
             .teams
             .iter()
-            .flat_map(|team| team.threaded_channel_ids.iter().cloned())
-            .collect::<Vec<_>>();
-        let store = self.store.clone();
-        let known = self.post_follows.states.clone();
-        // Dropping the previous task prevents a slower earlier snapshot winning a race.
-        self.post_follows.refresh = Some(cx.spawn(async move |this, cx| {
+            .flat_map(|team| team.channels.iter().map(|channel| channel.id.clone()))
+            .collect();
+        // Coalesce a burst into at most one additional scan. Continuous events must not
+        // starve the view by cancelling every in-flight read.
+        cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(80))
                 .await;
             let result = cx
                 .background_spawn(async move { followed_list(&store, channels, known) })
                 .await;
-            if let Ok(list) = result {
-                this.update(cx, |state, cx| {
-                    if list != state.post_follows.list {
-                        state.post_follows.list = list;
-                        cx.emit(crate::app_state::AppEvent::Sidebar);
-                        cx.notify();
-                    }
-                })
-                .ok();
-            }
-        }));
+            this.update(cx, |state, cx| {
+                state.post_follows.refreshing = false;
+                if let Ok(list) = result
+                    && list != state.post_follows.list
+                {
+                    state.post_follows.list = list;
+                    cx.emit(crate::app_state::AppEvent::Sidebar);
+                    cx.notify();
+                }
+                if std::mem::take(&mut state.post_follows.pending) {
+                    state.refresh_followed_threads(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// A change made here or an answer of `getrcmetadata` first, then what the channel feed gave.
@@ -232,7 +244,10 @@ impl AppState {
     ) {
         let key = post_key(channel_id, root_id);
         let stored = self.store.thread_state(channel_id, root_id).ok().flatten();
-        if feed_knows_follow(stored.as_ref()) || !self.post_follows.requested.insert(key) {
+        if self.post_follows.states.contains_key(&key)
+            || feed_knows_follow(stored.as_ref())
+            || !self.post_follows.requested.insert(key)
+        {
             return;
         }
         let Some(engine) = self.engine.clone() else {
@@ -254,7 +269,8 @@ impl AppState {
                         state
                             .post_follows
                             .states
-                            .insert(post_key(&channel, &root), *follow_state);
+                            .entry(post_key(&channel, &root))
+                            .or_insert(*follow_state);
                         state.refresh_followed_threads(cx);
                         cx.emit(crate::app_state::AppEvent::Directory);
                         cx.notify();
@@ -309,6 +325,9 @@ impl AppState {
                 Ok(())
             },
             move |state, cx| {
+                if state.post_follows.states.get(&key) != Some(&next) {
+                    return;
+                }
                 match previous {
                     Some(previous) => state.post_follows.states.insert(key, previous),
                     None => state.post_follows.states.remove(&key),
@@ -419,7 +438,7 @@ mod tests {
 
 #[cfg(test)]
 mod followed_list_tests {
-    use super::*;
+    use super::{HashMap, PostFollowState, followed_list, post_key};
 
     fn message(channel: &str, id: i64, root: Option<&str>, deleted: bool) -> store::MessageRecord {
         store::MessageRecord {
