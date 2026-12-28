@@ -4,7 +4,59 @@ use store::ThreadStateRecord;
 use crate::engine::{Delta, SyncEngine};
 use crate::remote::Remote;
 
+fn thread_record(thread: &chatsvc::ThreadState) -> ThreadStateRecord {
+    ThreadStateRecord {
+        root_id: thread.root_id.clone(),
+        follow: match thread.follow {
+            FeedFollow::Unknown => None,
+            FeedFollow::Cleared => Some(0),
+            FeedFollow::State(state) => Some(state.code()),
+        },
+        seen_reply_id: thread.seen_reply_id,
+        unread_after: thread.unread_after,
+    }
+}
+
 impl<R: Remote> SyncEngine<R> {
+    /// Resolve private-stream candidates against the current account's verified channel
+    /// identities. Missing stream entries and partial batch responses never clear follows.
+    pub async fn discover_followed_threads(&self) -> crate::error::Result<()> {
+        let keys = self.remote.thread_keys().await?;
+        if keys.is_empty() {
+            return Ok(());
+        }
+        let mut teams = std::collections::HashMap::new();
+        for team in self.store.sidebar()?.teams {
+            if let Some(thread) = self.store.verified_team_thread_id(&team.team.id)? {
+                for channel in team.channels {
+                    teams.insert(channel.id, thread.clone());
+                }
+            }
+        }
+        let candidates = keys
+            .into_iter()
+            .filter_map(|(channel, root)| Some((teams.get(&channel)?.clone(), channel, root)))
+            .collect::<Vec<_>>();
+        for batch in candidates.chunks(20) {
+            let entries = self.remote.thread_batch(batch).await?;
+            let mut results = std::collections::HashMap::<String, Vec<ThreadStateRecord>>::new();
+            for (channel, thread) in entries {
+                if thread.follow != FeedFollow::Unknown {
+                    results
+                        .entry(channel)
+                        .or_default()
+                        .push(thread_record(&thread));
+                }
+            }
+            for (channel, states) in results {
+                if self.store.upsert_thread_states(&channel, &states)? {
+                    self.announce(&channel, true);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Graph does not tell which replies of a Threads channel were also sent to the channel, nor
     /// whether a thread is followed or unread; the feed of the web client does, in one request.
     /// Read when a sync brought replies, on the first sync of the channel since the app started,
@@ -52,20 +104,7 @@ impl<R: Remote> SyncEngine<R> {
                 .mark_shared_replies(channel_id, &new)
                 .map(|()| true)
         };
-        let states: Vec<ThreadStateRecord> = feed
-            .threads
-            .iter()
-            .map(|thread| ThreadStateRecord {
-                root_id: thread.root_id.clone(),
-                follow: match thread.follow {
-                    FeedFollow::Unknown => None,
-                    FeedFollow::Cleared => Some(0),
-                    FeedFollow::State(state) => Some(state.code()),
-                },
-                seen_reply_id: thread.seen_reply_id,
-                unread_after: thread.unread_after,
-            })
-            .collect();
+        let states: Vec<ThreadStateRecord> = feed.threads.iter().map(thread_record).collect();
         let stated = self.store.upsert_thread_states(channel_id, &states);
         // Only a read that was stored counts as read. After a failed read or a failed write the
         // channel is read again by the next sync, also one without a reply.

@@ -675,6 +675,17 @@ pub trait Remote {
         Err(Error::Unsupported("chat service reactions"))
     }
 
+    async fn thread_keys(&self) -> Result<Vec<(String, String)>> {
+        Err(Error::Unsupported("thread stream"))
+    }
+
+    async fn thread_batch(
+        &self,
+        _keys: &[(String, String, String)],
+    ) -> Result<Vec<(String, chatsvc::ThreadState)>> {
+        Err(Error::Unsupported("thread summaries"))
+    }
+
     /// The feed of a Threads channel as the Teams web client reads it: the ids of the replies that
     /// were also sent to the channel (Graph does not tell) and the follow and read state of each
     /// thread on the page.
@@ -1938,6 +1949,17 @@ impl Remote for Graph {
                 page_size,
             )
             .await?)
+    }
+
+    async fn thread_keys(&self) -> Result<Vec<(String, String)>> {
+        Ok(ActivityFeed::new(self.session()).thread_keys().await?)
+    }
+
+    async fn thread_batch(
+        &self,
+        keys: &[(String, String, String)],
+    ) -> Result<Vec<(String, chatsvc::ThreadState)>> {
+        Ok(Pins::new(self.session()).thread_batch(keys).await?)
     }
 
     async fn channel_feed(

@@ -18,6 +18,8 @@ pub struct PostFollows {
     requested: HashSet<PostKey>,
     list: Vec<FollowedThread>,
     refreshing: bool,
+    discovered: Option<std::time::Instant>,
+    discovering: bool,
     pending: bool,
 }
 
@@ -150,6 +152,37 @@ impl AppState {
     }
     pub fn unread_threads(&self) -> usize {
         self.followed_threads().iter().filter(|t| t.unread).count()
+    }
+
+    pub(crate) fn discover_followed_threads(&mut self, cx: &mut Context<Self>) {
+        self.refresh_followed_threads(cx);
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        if self.post_follows.discovering
+            || self
+                .post_follows
+                .discovered
+                .is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(300))
+        {
+            return;
+        }
+        self.post_follows.discovering = true;
+        let receiver = runtime::spawn(async move { engine.discover_followed_threads().await });
+        cx.spawn(async move |this, cx| {
+            let result = receiver.await;
+            this.update(cx, |state, cx| {
+                state.post_follows.discovering = false;
+                state.post_follows.discovered = Some(std::time::Instant::now());
+                if matches!(result, Ok(Ok(()))) {
+                    state.refresh_followed_threads(cx);
+                } else {
+                    log::warn!("Thread stream unavailable, showing cached channel feeds");
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn refresh_followed_threads(&mut self, cx: &mut Context<Self>) {

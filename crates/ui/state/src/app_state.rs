@@ -3008,6 +3008,7 @@ impl AppState {
         self.search_page = None;
         self.quick_view = Some(view);
         match view {
+            QuickView::FollowedThreads => self.discover_followed_threads(cx),
             QuickView::Saved => self.refresh_saved(cx),
             QuickView::Reminders => self.refresh_reminders(cx),
             _ => {}
