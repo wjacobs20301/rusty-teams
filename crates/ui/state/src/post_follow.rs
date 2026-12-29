@@ -14,6 +14,7 @@ type PostKey = (String, String);
 
 #[derive(Default)]
 pub struct PostFollows {
+    pub(crate) legacy: std::sync::Arc<crate::legacy_follows::Legacy>,
     states: HashMap<PostKey, PostFollowState>,
     requested: HashSet<PostKey>,
     list: Vec<FollowedThread>,
@@ -99,6 +100,7 @@ fn followed_list(
     store: &store::Store,
     channels: Vec<String>,
     known: HashMap<PostKey, PostFollowState>,
+    legacy: &crate::legacy_follows::Legacy,
 ) -> store::Result<Vec<FollowedThread>> {
     let mut overrides = HashMap::<String, HashMap<String, PostFollowState>>::new();
     for ((channel, root), value) in known {
@@ -114,6 +116,13 @@ fn followed_list(
                 follows.entry(record.root_id.clone()).or_insert(value);
             }
             states.insert(record.root_id.clone(), record);
+        }
+        if let Some(old) = legacy.get(&channel) {
+            for (root, value) in old {
+                if !feed_knows_follow(states.get(root)) {
+                    follows.entry(root.clone()).or_insert(*value);
+                }
+            }
         }
         let roots = follows
             .into_iter()
@@ -193,6 +202,7 @@ impl AppState {
         self.post_follows.refreshing = true;
         let store = self.store.clone();
         let known = self.post_follows.states.clone();
+        let legacy = self.post_follows.legacy.clone();
         let channels = self
             .sidebar
             .teams
@@ -206,7 +216,7 @@ impl AppState {
                 .timer(std::time::Duration::from_millis(80))
                 .await;
             let result = cx
-                .background_spawn(async move { followed_list(&store, channels, known) })
+                .background_spawn(async move { followed_list(&store, channels, known, &legacy) })
                 .await;
             this.update(cx, |state, cx| {
                 state.post_follows.refreshing = false;
@@ -237,7 +247,14 @@ impl AppState {
             return known;
         }
         let stored = self.store.thread_state(channel_id, root_id).ok()?;
-        resolve_follow(None, stored.as_ref())
+        if feed_knows_follow(stored.as_ref()) {
+            return stored.as_ref().and_then(stored_follow);
+        }
+        self.post_follows
+            .legacy
+            .get(channel_id)?
+            .get(root_id)
+            .copied()
     }
 
     /// The roots of the threads of a channel that Teams said are followed when the channel feed was
@@ -496,6 +513,18 @@ mod followed_list_tests {
     }
 
     #[test]
+    fn followed_threads_keep_local_choices_only_until_a_server_decision() {
+        let store = store::Store::open_in_memory().unwrap();
+        store.set_meta("channels.followed.v1", r#"[{"channel":"a","root":"1","following":true},{"channel":"a","root":"2","following":false}]"#).unwrap();
+        let old = crate::legacy_follows::load(&store);
+        let list = || followed_list(&store, vec!["a".into()], HashMap::new(), &old).unwrap();
+        assert_eq!(list()[0].root, "1");
+        assert_eq!(list().len(), 1);
+        store.confirm_thread_follow("a", "1", 0).unwrap();
+        assert!(list().is_empty());
+    }
+
+    #[test]
     fn followed_threads_can_open_before_the_channel_is_cached() {
         let store = store::Store::open_in_memory().unwrap();
         let record = store::ThreadStateRecord {
@@ -509,7 +538,13 @@ mod followed_list_tests {
                 .seed_discovered_threads("a", &[record.clone()])
                 .unwrap()
         );
-        let list = followed_list(&store, vec!["a".into()], HashMap::new()).unwrap();
+        let list = followed_list(
+            &store,
+            vec!["a".into()],
+            HashMap::new(),
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(list[0].latest, "100");
         let delayed = store::ThreadStateRecord {
             follow: Some(3),
@@ -547,7 +582,7 @@ mod followed_list_tests {
                 .unwrap();
         }
         let channels = || vec!["a".into(), "b".into(), "c".into()];
-        let list = followed_list(&store, channels(), HashMap::new()).unwrap();
+        let list = followed_list(&store, channels(), HashMap::new(), &Default::default()).unwrap();
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].channel, "b");
         assert!(list[0].unread);
@@ -557,7 +592,7 @@ mod followed_list_tests {
             (post_key("a", "1"), PostFollowState::ExplicitUnfollow),
             (post_key("c", "1"), PostFollowState::ExplicitFollow),
         ]);
-        let changed = followed_list(&store, channels(), overrides).unwrap();
+        let changed = followed_list(&store, channels(), overrides, &Default::default()).unwrap();
         assert_eq!(changed.len(), 2);
         assert_eq!(changed[0].channel, "c");
     }
@@ -574,7 +609,7 @@ mod followed_list_tests {
             (post_key("a", "1"), PostFollowState::ExplicitFollow),
             (post_key("a", "2"), PostFollowState::ExplicitFollow),
         ]);
-        let list = followed_list(&store, vec!["a".into()], known).unwrap();
+        let list = followed_list(&store, vec!["a".into()], known, &Default::default()).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].latest, "1");
         assert!(!list[0].unread);

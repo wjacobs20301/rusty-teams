@@ -490,6 +490,9 @@ impl ConversationView {
                     .children(self.copilot_button(cx))
                     .children(self.chat_find_button(cx))
             })
+            .when(self.header_width(window, cx) >= 560., |buttons| {
+                buttons.children(self.thread_follow_button(cx))
+            })
             .children(self.channel_find_button(cx))
             .when(!overflow && !details_in_menu, |buttons| {
                 buttons.children(self.channel_details_button(cx))
@@ -566,6 +569,35 @@ impl ConversationView {
             .children(fit.map(HeaderFit::content_end_marker))
     }
     /// Only the arrow in a narrow header, so the title keeps its room.
+    pub(super) fn thread_follow_button(&self, cx: &Context<Self>) -> Option<Button> {
+        let Selection::Channel(channel) = &self.current.as_ref()?.selection else {
+            return None;
+        };
+        let channel = channel.clone();
+        let root = self.mode_thread_root()?;
+        let following = self.post_follow(&root, cx).unwrap_or_else(|| {
+            self.app
+                .read(cx)
+                .post_follow_state(&channel, &root)
+                .is_some_and(|state| state.followed())
+        });
+        Some(
+            Button::new("follow-thread")
+                .ghost()
+                .icon(if following {
+                    IconName::BellOff
+                } else {
+                    IconName::Bell
+                })
+                .tooltip(crate::post_follow::follow_label(following))
+                .on_click(cx.listener(move |view, _, cx| {
+                    view.app.update(cx, |app, cx| {
+                        app.set_post_followed(&channel, &root, !following, cx)
+                    });
+                })),
+        )
+    }
+
     fn back_to_channel_button(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let label = tr("conversation.header.back_to_channel");
         let room = self.title_and_tabs_room(window, cx) - self.title_min_width();

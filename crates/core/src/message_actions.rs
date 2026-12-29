@@ -80,9 +80,22 @@ impl<R: Remote> SyncEngine<R> {
         followed: bool,
     ) -> Result<Option<String>> {
         let my_user_id = self.my_user_id().await?;
-        self.remote
+        let result = self
+            .remote
             .set_post_followed(&my_user_id, channel_id, root_id, followed)
-            .await
+            .await?;
+        let state = if followed {
+            PostFollowState::ExplicitFollow
+        } else {
+            PostFollowState::ExplicitUnfollow
+        };
+        if let Err(error) = self
+            .store
+            .confirm_thread_follow(channel_id, root_id, state.code())
+        {
+            log::warn!("Could not cache confirmed thread follow: {error}");
+        }
+        Ok(result)
     }
 
     pub async fn post_follow_states(

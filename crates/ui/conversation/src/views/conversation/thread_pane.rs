@@ -514,6 +514,7 @@ impl ConversationView {
                             .child(self.pane_title(cx)),
                     ),
             )
+            .children(self.thread_follow_button(cx))
             .child(
                 Button::new("thread-pane-close")
                     .icon(IconName::X)

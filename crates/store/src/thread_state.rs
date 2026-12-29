@@ -147,6 +147,16 @@ impl Store {
         Ok(true)
     }
 
+    /// A confirmed toggle only updates following. Read markers belong to the feed.
+    pub fn confirm_thread_follow(&self, channel: &str, root: &str, follow: i64) -> Result<()> {
+        self.lock()?.execute(
+            "INSERT INTO thread_state (conversation_id, root_id, follow) VALUES (?1,?2,?3)
+             ON CONFLICT(conversation_id,root_id) DO UPDATE SET follow=excluded.follow",
+            params![channel, root, follow],
+        )?;
+        Ok(())
+    }
+
     pub fn thread_state(
         &self,
         conversation_id: &str,

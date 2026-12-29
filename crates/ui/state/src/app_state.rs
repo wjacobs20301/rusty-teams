@@ -1055,6 +1055,7 @@ impl AppState {
             spellcheck: Default::default(),
             section_changes: crate::section_actions::SectionChanges::default(),
         };
+        state.post_follows.legacy = crate::legacy_follows::load(&state.store).into();
         state.outbox_counts = state.store.outbox_counts().unwrap_or_default();
         state.local_previews = load_local_previews(&state.store);
         let (downloads, downloads_history_loaded) =

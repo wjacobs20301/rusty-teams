@@ -43,6 +43,7 @@ pub mod google_oauth_client;
 pub mod image_view_gallery;
 pub mod importance;
 pub mod join_teams;
+mod legacy_follows;
 mod live_backoff;
 pub mod local_previews;
 pub mod loop_content;
