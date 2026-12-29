@@ -428,6 +428,39 @@ async fn a_team_is_created_as_teams_does() {
 }
 
 #[tokio::test]
+async fn channel_edit_description_only_matches_teams_web() {
+    for (fixture, substrate_group_id, description) in [
+        ("edit channel description", None, "Updated"),
+        ("clear channel description", None, ""),
+        ("edit provisioned description", Some("private"), "Updated"),
+        ("clear provisioned description", Some("private"), ""),
+    ] {
+        let recorder = Recorder::answering(json!({}));
+        let admin = TeamAdmin::with_transports(&recorder, &recorder, "emea");
+        admin
+            .update_channel(
+                chatsvc::ExistingChannel {
+                    team_thread_id: "19:team@thread.tacv2",
+                    group_id: "group",
+                    channel_id: "19:channel@thread.tacv2",
+                    substrate_group_id,
+                },
+                chatsvc::ChannelEdit {
+                    name: None,
+                    description: Some(description),
+                },
+                chatsvc::Mailbox {
+                    object_id: "me",
+                    tenant_id: "tenant",
+                },
+            )
+            .await
+            .unwrap();
+        check(fixture, &recorder.only());
+    }
+}
+
+#[tokio::test]
 async fn channel_layout_writes_only_modality() {
     for (name, threaded) in [("switch to threads", true), ("switch to posts", false)] {
         let recorder = Recorder::answering(json!({}));
