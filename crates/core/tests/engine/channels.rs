@@ -809,6 +809,9 @@ async fn edit_channel_sends_the_trimmed_name_and_keeps_an_unloaded_description()
         .set_meta("me_home_tenant_id", "tenant-1")
         .unwrap();
 
+    *fake.channel_roster.lock().unwrap() = Some(vec![
+        serde_json::from_value(json!({"userId":ME,"roles":["owner"]})).unwrap(),
+    ]);
     engine
         .edit_channel("19:secret@thread.tacv2", Some(" Renamed "), None)
         .await

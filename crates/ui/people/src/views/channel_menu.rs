@@ -18,6 +18,32 @@ pub fn channel_menu(
     channel_id: &str,
     notifications: ChannelNotifications,
 ) -> PopupMenu {
+    if state.read(cx).channel_is_private(channel_id) {
+        let id = channel_id.to_owned();
+        let check = state.update(cx, |app, cx| app.verify_private_channel(id.clone(), cx));
+        let app = state.clone();
+        cx.spawn_in(window, async move |menu, cx| {
+            if check.await {
+                let _ = menu.update_in(cx, |menu, window, cx| {
+                    menu.rebuild(window, cx, |popup, window, cx| {
+                        channel_items(popup, window, cx, app, &id, notifications)
+                    });
+                });
+            }
+        })
+        .detach();
+    }
+    channel_items(popup, window, cx, state, channel_id, notifications)
+}
+
+fn channel_items(
+    popup: PopupMenu,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+    state: Entity<AppState>,
+    channel_id: &str,
+    notifications: ChannelNotifications,
+) -> PopupMenu {
     let menu_state = state.read(cx).channel_menu_state(channel_id);
     let mut popup = popup;
     for entry in channel_menu_entries(menu_state) {

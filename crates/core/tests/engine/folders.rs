@@ -1417,6 +1417,16 @@ async fn private_channel_layout_requires_owner_and_preserves_target() {
         assert!(source.calls.lock().unwrap().is_empty());
         layout[0].rights.owner = true;
         store.replace_team_layout(&layout).unwrap();
+        let member = |id: &str, roles: Vec<&str>| {
+            serde_json::from_value(serde_json::json!({"userId":id,"roles":roles})).unwrap()
+        };
+        *fake.channel_roster.lock().unwrap() =
+            Some(vec![member("other", vec!["owner"]), member("me", vec![])]);
+        assert!(engine.set_channel_layout(SECRET, true).await.is_err());
+        assert!(source.calls.lock().unwrap().is_empty());
+        layout[0].rights.owner = false;
+        store.replace_team_layout(&layout).unwrap();
+        *fake.channel_roster.lock().unwrap() = Some(vec![member("me", vec!["owner"])]);
         engine.set_channel_layout(SECRET, true).await.unwrap();
         assert!(store.channel_threaded(SECRET).unwrap());
         assert!(
