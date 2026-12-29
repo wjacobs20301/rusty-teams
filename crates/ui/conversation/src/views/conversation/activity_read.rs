@@ -26,23 +26,6 @@ impl ConversationView {
         if !self.window_active || self.covered || !self.shows_messages() {
             return;
         }
-        // A background refresh can load a reply well below the current scroll position.
-        if !self.draft_active
-            && self.pinned_thread.is_none()
-            && let Some(root) = self.open_thread_root()
-            && let Some(channel) = self.conversation_id()
-            && self.app.read(cx).followed_threads.iter().any(|t| {
-                t.following
-                    && t.unread
-                    && t.matches(&channel, &root)
-                    && self.is_on_screen(&t.latest, cx)
-            })
-            && user_active(cx)
-        {
-            self.app.update(cx, |state, cx| {
-                state.read_followed_thread(&channel, &root, cx)
-            });
-        }
         let (Some(conversation_id), Some(activity)) = (
             self.conversation_id(),
             app_hooks::activity_for(&self.app, cx),

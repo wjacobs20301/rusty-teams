@@ -52,9 +52,6 @@ fn labeled_choices<T: PartialEq + Copy + 'static>(
 
 fn quick_view_row(app: &Entity<AppState>, view: QuickView, current: QuickViewDisplay) -> Div {
     let (id, detail) = match view {
-        QuickView::FollowedThreads => {
-            ("settings-quick-threads", "sidebar.quick_view.threads_empty")
-        }
         QuickView::Mentions => ("settings-quick-mentions", "settings.chats.quick_mentions"),
         QuickView::Drafts => ("settings-quick-drafts", "settings.chats.quick_drafts"),
         QuickView::Saved => ("settings-quick-saved", "settings.chats.quick_saved"),
@@ -187,10 +184,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .children(own_section_rows)
         .child(caption(tr("settings.caption.quick_views")))
         .children(
-            QuickView::ALL
-                .into_iter()
-                .filter(|view| show_chat_layout || *view != QuickView::FollowedThreads)
-                .map(|view| quick_view_row(app, view, quick_view_displays.of(view))),
+            QuickView::ALL.map(|view| quick_view_row(app, view, quick_view_displays.of(view))),
         )
         .child(caption(tr("settings.caption.chats")))
         .child(account_select(

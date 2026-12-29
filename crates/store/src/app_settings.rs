@@ -36,7 +36,6 @@ const KEYS: &[&str] = &[
     "sidebar.quick_view.drafts",
     "sidebar.quick_view.mentions",
     "sidebar.quick_view.saved",
-    "sidebar.quick_view.threads",
     "spellcheck.enabled",
     "spellcheck.languages",
     "spellcheck.words",

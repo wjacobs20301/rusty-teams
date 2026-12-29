@@ -1763,13 +1763,6 @@ sidebar:
   quick_view:
     reminders: "提醒"
     reminders_empty: "沒有提醒。請在訊息的 ... 功能表中使用「提醒我」。"
-    threads: "追蹤的討論串"
-    threads_empty: "追蹤頻道討論串即可在此查看回覆。"
-    caught_up: "沒有未讀討論串。"
-    unread_only: "僅顯示未讀"
-    show_all: "顯示全部"
-    follow: "追蹤"
-    unfollow: "取消追蹤"
     mentions: 提及
     drafts: 草稿
     saved: 已儲存

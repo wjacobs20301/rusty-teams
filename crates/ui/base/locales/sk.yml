@@ -1763,13 +1763,6 @@ sidebar:
   quick_view:
     reminders: "Pripomienky"
     reminders_empty: "Žiadne pripomienky. Použite Pripomenúť v ponuke ... správy."
-    threads: "Sledované vlákna"
-    threads_empty: "Sledujte vlákno kanála a tu uvidíte odpovede."
-    caught_up: "Žiadne neprečítané vlákna."
-    unread_only: "Len neprečítané"
-    show_all: "Zobraziť všetky"
-    follow: "Sledovať"
-    unfollow: "Prestať sledovať"
     mentions: Zmienenia
     drafts: Koncepty
     saved: Uložené

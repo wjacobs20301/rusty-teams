@@ -40,17 +40,15 @@ impl QuickViewDisplay {
 }
 
 impl QuickView {
-    pub const ALL: [QuickView; 5] = [
+    pub const ALL: [QuickView; 4] = [
         QuickView::Mentions,
         QuickView::Drafts,
         QuickView::Saved,
         QuickView::Reminders,
-        QuickView::FollowedThreads,
     ];
 
     fn display_key(self) -> &'static str {
         match self {
-            QuickView::FollowedThreads => "sidebar.quick_view.threads",
             QuickView::Mentions => "sidebar.quick_view.mentions",
             QuickView::Drafts => "sidebar.quick_view.drafts",
             QuickView::Saved => "sidebar.quick_view.saved",
@@ -61,7 +59,7 @@ impl QuickView {
     /// Only mentions can be unread.
     pub fn displays(self) -> &'static [QuickViewDisplay] {
         match self {
-            QuickView::Mentions | QuickView::FollowedThreads => &[
+            QuickView::Mentions => &[
                 QuickViewDisplay::Always,
                 QuickViewDisplay::WhenUnread,
                 QuickViewDisplay::Hidden,
@@ -75,7 +73,6 @@ impl QuickView {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct QuickViewDisplays {
-    threads: QuickViewDisplay,
     mentions: QuickViewDisplay,
     drafts: QuickViewDisplay,
     saved: QuickViewDisplay,
@@ -94,7 +91,6 @@ impl QuickViewDisplays {
 
     fn slot(&mut self, view: QuickView) -> &mut QuickViewDisplay {
         match view {
-            QuickView::FollowedThreads => &mut self.threads,
             QuickView::Mentions => &mut self.mentions,
             QuickView::Drafts => &mut self.drafts,
             QuickView::Saved => &mut self.saved,
@@ -171,14 +167,11 @@ mod tests {
     #[test]
     fn a_hidden_view_shows_while_it_is_open() {
         let displays = QuickViewDisplays {
-            threads: QuickViewDisplay::WhenUnread,
             mentions: QuickViewDisplay::WhenUnread,
             drafts: QuickViewDisplay::Hidden,
             saved: QuickViewDisplay::Always,
             reminders: QuickViewDisplay::Always,
         };
-        assert!(!displays.shows(QuickView::FollowedThreads, false, false));
-        assert!(displays.shows(QuickView::FollowedThreads, true, false));
         assert!(!displays.shows(QuickView::Mentions, false, false));
         assert!(displays.shows(QuickView::Mentions, true, false));
         assert!(!displays.shows(QuickView::Drafts, true, false));

@@ -1763,13 +1763,6 @@ sidebar:
   quick_view:
     reminders: "التذكيرات"
     reminders_empty: "لا توجد تذكيرات. استخدم ذكّرني في قائمة ... الخاصة بالرسالة."
-    threads: "سلاسل الرسائل المتابَعة"
-    threads_empty: "تابع سلسلة رسائل في قناة لمشاهدة الردود هنا."
-    caught_up: "لا توجد سلاسل غير مقروءة."
-    unread_only: "غير المقروءة فقط"
-    show_all: "عرض الكل"
-    follow: "متابعة"
-    unfollow: "إلغاء المتابعة"
     mentions: الإشارات
     drafts: المسودات
     saved: المحفوظات

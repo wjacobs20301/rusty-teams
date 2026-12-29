@@ -1540,13 +1540,6 @@ sidebar:
     meetings: 会議チャット
     muted: ミュート
   quick_view:
-    threads: "フォロー中のスレッド"
-    threads_empty: "チャネルのスレッドをフォローすると返信がここに表示されます。"
-    caught_up: "未読スレッドはありません。"
-    unread_only: "未読のみ"
-    show_all: "すべて表示"
-    follow: "フォロー"
-    unfollow: "フォロー解除"
     mentions: メンション
     drafts: 下書き
     saved: 保存済み
