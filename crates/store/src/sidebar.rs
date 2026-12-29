@@ -290,7 +290,7 @@ impl Store {
         Ok(())
     }
 
-    /// Standard channels require edit rights. Private channels follow the existing owner-only edit policy.
+    /// Standard channels require edit rights. The engine checks private channel ownership against the live roster.
     pub fn editable_channel_layout(&self, id: &str) -> Result<Option<(String, bool)>> {
         let connection = self.read()?;
         Ok(connection
@@ -302,7 +302,7 @@ impl Store {
              JOIN channels g ON g.id = m.value AND g.team_id = c.team_id
              WHERE c.id = ?1 AND l.general = 0
                AND ((lower(c.membership_type) = 'standard' AND t.edit_channel = 1 AND l.substrate_group_id IS NULL)
-                 OR (lower(c.membership_type) = 'private' AND t.owner = 1))
+                 OR (lower(c.membership_type) = 'private'))
                AND g.id <> c.id AND g.id <> ''",
             )?
             .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -335,7 +335,7 @@ impl Store {
                 JOIN channels g ON g.id=m.value AND g.team_id=c.team_id
                 WHERE c.id=?1 AND g.id=?3 AND g.id<>c.id AND g.id<>''
                   AND ((?5=0 AND lower(c.membership_type)='standard' AND t.edit_channel=1 AND ?4 IS NULL)
-                    OR (?5=1 AND lower(c.membership_type)='private' AND t.owner=1))
+                    OR (?5=1 AND lower(c.membership_type)='private'))
              )",
             params![id, threaded, team_thread, substrate, private],
         )? == 1)

@@ -75,14 +75,11 @@ pub struct ChannelAdmin {
     pub can_delete: bool,
 }
 
-/// Private channels are managed by team owners here, the channel's own owner role is not loaded.
+/// Team rights alone never grant access to a private channel.
 pub fn channel_admin(rights: TeamRights, kind: ChannelKind) -> ChannelAdmin {
     match kind {
         ChannelKind::General | ChannelKind::Shared => ChannelAdmin::default(),
-        ChannelKind::Private => ChannelAdmin {
-            can_edit: rights.owner,
-            can_delete: rights.owner,
-        },
+        ChannelKind::Private => ChannelAdmin::default(),
         ChannelKind::Standard => ChannelAdmin {
             can_edit: rights.edit_channel,
             can_delete: rights.delete_channel,
@@ -124,7 +121,49 @@ impl AppState {
             .flatten()
             .is_some_and(|thread_id| thread_id == channel_id);
         let kind = ChannelKind::of(general, channel.membership_type.as_deref());
+        if kind == ChannelKind::Private && self.owned_private_channels.contains(channel_id) {
+            return ChannelAdmin {
+                can_edit: true,
+                can_delete: true,
+            };
+        }
         channel_admin(team.rights, kind)
+    }
+
+    pub fn verify_private_channel(&mut self, id: String, cx: &mut Context<Self>) -> Task<bool> {
+        self.owned_private_channels.remove(&id);
+        if self.mode.read_only {
+            return Task::ready(false);
+        }
+        if self.mode.demo {
+            self.owned_private_channels.insert(id);
+            return Task::ready(true);
+        }
+        let Some(engine) = self.engine.clone() else {
+            return Task::ready(false);
+        };
+        let target = id.clone();
+        let engine_for_check = engine.clone();
+        let check =
+            crate::runtime::spawn(async move { engine.owns_private_channel(&target).await });
+        cx.spawn(async move |this, cx| {
+            if !matches!(check.await, Ok(Ok(true))) {
+                return false;
+            }
+            this.update(cx, |state, _| {
+                if !state
+                    .engine
+                    .as_ref()
+                    .is_some_and(|current| std::sync::Arc::ptr_eq(current, &engine_for_check))
+                    || !state.channel_is_private(&id)
+                {
+                    return false;
+                }
+                state.owned_private_channels.insert(id);
+                true
+            })
+            .unwrap_or(false)
+        })
     }
 
     pub fn channel_is_private(&self, channel_id: &str) -> bool {
@@ -271,7 +310,17 @@ impl AppState {
                 if let Ok(Some((team, _))) = self.store.editable_channel_layout(id)
                     && self
                         .store
-                        .save_confirmed_channel_layout(&team, id, threaded)
+                        .save_confirmed_layout_for_target(
+                            &team,
+                            id,
+                            threaded,
+                            self.channel_is_private(id),
+                            self.store
+                                .channel_substrate_group_id(id)
+                                .ok()
+                                .flatten()
+                                .as_deref(),
+                        )
                         .unwrap_or(false)
                 {
                     self.apply_channel_layout(id, cx);
@@ -475,10 +524,7 @@ mod tests {
         );
         assert_eq!(
             channel_admin(owner, ChannelKind::Private),
-            ChannelAdmin {
-                can_edit: true,
-                can_delete: true
-            }
+            ChannelAdmin::default()
         );
         assert_eq!(
             ChannelKind::of(false, Some("Private")),

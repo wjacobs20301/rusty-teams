@@ -106,6 +106,50 @@ impl<R: Remote> SyncEngine<R> {
         self.refresh_team_layout(self.folder_source()?, true).await
     }
 
+    /// Private ownership belongs to the channel, independently of the parent team.
+    pub async fn owns_private_channel(&self, id: &str) -> Result<bool> {
+        let channel = self
+            .store
+            .channel(id)?
+            .ok_or_else(|| Error::UnknownConversation(id.into()))?;
+        if !channel
+            .membership_type
+            .as_deref()
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("private"))
+        {
+            return Ok(false);
+        }
+        let me = self.my_user_id().await?;
+        if me.is_empty() {
+            return Ok(false);
+        }
+        let members = match self.remote.channel_members(&channel.team_id, id).await {
+            Err(e) if crate::people::missing_graph_scope(&e) => {
+                self.remote.channel_roster(id).await?
+            }
+            other => other?,
+        };
+        Ok(members.iter().any(|member| {
+            member.is_owner()
+                && member
+                    .user_id
+                    .as_deref()
+                    .is_some_and(|user| user.eq_ignore_ascii_case(&me))
+        }))
+    }
+
+    async fn check_private_edit(&self, id: &str) -> Result<()> {
+        if self.store.channel(id)?.is_some_and(|c| {
+            c.membership_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("private"))
+        }) && !self.owns_private_channel(id).await?
+        {
+            return Err(Error::Unsupported("private channel ownership required"));
+        }
+        Ok(())
+    }
+
     pub async fn set_channel_layout(&self, channel_id: &str, threaded: bool) -> Result<()> {
         // Serialize layout edits without blocking unrelated folder operations.
         let _guard = self.channel_layout_lock.lock().await;
@@ -127,6 +171,9 @@ impl<R: Remote> SyncEngine<R> {
         });
         if address.team_thread_id != team || (!private && address.substrate_group_id.is_some()) {
             return Err(Error::Unsupported("channel identity changed"));
+        }
+        if private && !self.owns_private_channel(channel_id).await? {
+            return Err(Error::Unsupported("private channel ownership required"));
         }
         let ids = if address.substrate_group_id.is_some() {
             Some(self.mailbox_ids().await?)
@@ -173,6 +220,7 @@ impl<R: Remote> SyncEngine<R> {
         if name == Some("") {
             return Err(Error::Unsupported("a channel needs a name"));
         }
+        self.check_private_edit(channel_id).await?;
         let address = self.existing_channel(channel_id)?;
         let (object_id, tenant_id) = self.mailbox_ids().await?;
         let source = self.folder_source()?;
@@ -197,6 +245,7 @@ impl<R: Remote> SyncEngine<R> {
     }
 
     pub async fn delete_channel(&self, channel_id: &str) -> Result<()> {
+        self.check_private_edit(channel_id).await?;
         let address = self.existing_channel(channel_id)?;
         let (object_id, tenant_id) = self.mailbox_ids().await?;
         self.folder_source()?

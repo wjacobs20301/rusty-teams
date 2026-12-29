@@ -30,7 +30,7 @@ pub const EVERYONE_MENTION_TEXT: &str = "Everyone";
 
 // A Teams session can read channels without the separate Graph scopes for
 // tags or membership. Keep the usual retry backoff for network errors and 429s.
-fn missing_graph_scope(error: &Error) -> bool {
+pub(crate) fn missing_graph_scope(error: &Error) -> bool {
     matches!(
         error,
         Error::Graph(graph::Error::Session(
