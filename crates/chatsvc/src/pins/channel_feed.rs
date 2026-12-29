@@ -7,7 +7,9 @@ use super::Pins;
 use super::chats::ensure_success;
 use super::transport::CsaTransport;
 use crate::error::{Error, Result};
+use crate::json_id::id_text;
 use crate::messages::encode;
+use crate::post_follow::PostFollowState;
 
 const FEED_PAGE_SIZE: usize = 40;
 /// Replies each post carries in the feed; the flag is read from the ones shown.
@@ -55,6 +57,88 @@ pub fn parse_shared_reply_ids(body: &Value) -> Result<Vec<String>> {
     Ok(shared.into_iter().collect())
 }
 
+/// What the feed says about whether a thread is followed. A word we do not know, or no word, is
+/// not a statement: the state we have stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeedFollow {
+    Unknown,
+    /// `followState: "none"`: Teams says there is no follow state.
+    Cleared,
+    State(PostFollowState),
+}
+
+/// What the feed says about one thread (`rcMetadataResponse.rcMetadata`). Fields the feed leaves
+/// out stay `None`. What the markers mean comes from comparing feeds of a test channel taken before
+/// and after marking a reply unread and reading the thread again in the web client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThreadState {
+    pub root_id: String,
+    pub follow: FeedFollow,
+    /// `l2ch`: the newest reply id seen. It does not move when a reply is marked unread.
+    pub seen_reply_id: Option<i64>,
+    /// `l2chBookmark`: replies with a higher id are unread. Teams writes `0` once the thread is
+    /// read again; that is `None` here.
+    pub unread_after: Option<i64>,
+}
+
+/// What one read of the feed gives: the shared replies and the state of each thread on the page.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChannelFeed {
+    pub shared_reply_ids: Vec<String>,
+    pub threads: Vec<ThreadState>,
+}
+
+fn number(value: Option<&Value>) -> Option<i64> {
+    match value? {
+        // An id may arrive as `1783430602049.0`, as `json_id::id_text` knows.
+        Value::Number(number) => number.as_i64().or_else(|| {
+            number
+                .as_f64()
+                .filter(|float| float.fract() == 0.0 && float.abs() < 9.0e15)
+                .map(|float| float as i64)
+        }),
+        Value::String(text) => text.parse().ok(),
+        _ => None,
+    }
+}
+
+/// A post without replies has no metadata (`rcMetadata: null`, status 404): no entry, not an error.
+pub fn parse_thread_states(body: &Value) -> Result<Vec<ThreadState>> {
+    let posts = body
+        .get("posts")
+        .and_then(Value::as_array)
+        .ok_or_else(|| Error::UnexpectedAnswer("channel feed posts missing".into()))?;
+    Ok(posts.iter().filter_map(parse_thread_state).collect())
+}
+
+fn parse_thread_state(post: &Value) -> Option<ThreadState> {
+    let Some(metadata) = post
+        .pointer("/rcMetadataResponse/rcMetadata")
+        .filter(|value| value.is_object())
+    else {
+        return None;
+    };
+    // A shared reply is a post of its own; its metadata is the thread's, not a thread of its own.
+    if flagged(post, "/isSharedFromL2") {
+        return None;
+    }
+    let Some(root_id) = post.get("id").and_then(id_text) else {
+        return None;
+    };
+    Some(ThreadState {
+        root_id,
+        follow: match metadata.get("followState").and_then(Value::as_str) {
+            Some("none") => FeedFollow::Cleared,
+            Some(word) => {
+                PostFollowState::from_word(word).map_or(FeedFollow::Unknown, FeedFollow::State)
+            }
+            None => FeedFollow::Unknown,
+        },
+        seen_reply_id: number(metadata.get("l2ch")),
+        unread_after: number(metadata.get("l2chBookmark")).filter(|bookmark| *bookmark > 0),
+    })
+}
+
 impl<T: CsaTransport> Pins<T> {
     /// The feed as the web client asks for a Threads channel. `team_thread_id` is the team's
     /// thread id (its General channel), not the group id.
@@ -67,17 +151,65 @@ impl<T: CsaTransport> Pins<T> {
         ))
     }
 
-    pub async fn shared_reply_ids(
+    /// CSA batch/posts is a read. Each entry is scoped to its channel because post ids
+    /// can collide across channels. Never infer a missing channel from position.
+    pub async fn thread_batch(
+        &self,
+        keys: &[(String, String, String)],
+    ) -> Result<Vec<(String, ThreadState)>> {
+        if keys.is_empty() {
+            return Ok(vec![]);
+        }
+        let requests = keys
+            .iter()
+            .map(|(team, channel, root)| {
+                serde_json::json!({
+                    "teamId":team,"channelId":channel,"postId":root,"threadType":"channel"
+                })
+            })
+            .collect::<Vec<_>>();
+        let response = self
+            .transport
+            .send(Request::with_body(
+                session::Method::Post,
+                format!("{}/batch/posts?includeRcMetadata=true", self.api_url),
+                serde_json::json!({"postRequests":requests}),
+            ))
+            .await?;
+        ensure_success(&response)?;
+        let posts = response.body["posts"]
+            .as_array()
+            .ok_or_else(|| Error::UnexpectedAnswer("batch posts missing".into()))?;
+        let mut entries = Vec::new();
+        for post in posts {
+            let Some(channel) = post["containerId"].as_str() else {
+                continue;
+            };
+            if let Some(state) = parse_thread_state(post)
+                && keys
+                    .iter()
+                    .any(|(_, c, r)| c == channel && *r == state.root_id)
+            {
+                entries.push((channel.to_owned(), state));
+            }
+        }
+        Ok(entries)
+    }
+
+    pub async fn channel_feed(
         &self,
         team_thread_id: &str,
         channel_id: &str,
-    ) -> Result<Vec<String>> {
+    ) -> Result<ChannelFeed> {
         let answer = self
             .transport
             .send(self.channel_feed_request(team_thread_id, channel_id))
             .await?;
         ensure_success(&answer)?;
-        parse_shared_reply_ids(&answer.body)
+        Ok(ChannelFeed {
+            shared_reply_ids: parse_shared_reply_ids(&answer.body)?,
+            threads: parse_thread_states(&answer.body)?,
+        })
     }
 }
 
@@ -166,6 +298,75 @@ mod tests {
     }
 
     #[test]
+    fn the_state_of_a_thread_is_read_and_a_post_without_metadata_has_none() {
+        let states = parse_thread_states(&feed()).unwrap();
+        assert_eq!(
+            states,
+            vec![ThreadState {
+                root_id: "1100".to_owned(),
+                follow: FeedFollow::State(PostFollowState::ImplicitFollow),
+                seen_reply_id: Some(1102),
+                unread_after: None,
+            }],
+            "1000 has null metadata, the detached post 1102 is no thread, 1200 has no metadata"
+        );
+    }
+
+    #[test]
+    fn follow_words_and_markers_in_both_spellings_are_read() {
+        let body = json!({"posts": [
+            {"id": 5, "rcMetadataResponse": {"rcMetadata": {
+                "followState": "explicitUnfollow", "l2ch": "70", "l2chBookmark": 60}}},
+            {"id": "6", "rcMetadataResponse": {"rcMetadata": {"followState": "none"}}},
+            {"id": "7", "rcMetadataResponse": {"rcMetadata": {"l2ch": 9, "l2chBookmark": 0}}}
+        ]});
+        let states = parse_thread_states(&body).unwrap();
+        assert_eq!(states[0].root_id, "5");
+        assert_eq!(
+            states[0].follow,
+            FeedFollow::State(PostFollowState::ExplicitUnfollow)
+        );
+        assert_eq!(
+            (states[0].seen_reply_id, states[0].unread_after),
+            (Some(70), Some(60))
+        );
+        assert_eq!(
+            states[1].follow,
+            FeedFollow::Cleared,
+            "`none` is a statement"
+        );
+        assert_eq!(
+            states[2].unread_after, None,
+            "a bookmark of 0 is a read thread"
+        );
+        assert!(parse_thread_states(&json!({})).is_err());
+    }
+
+    #[test]
+    fn an_unknown_or_missing_follow_word_is_not_a_statement() {
+        let body = json!({"posts": [
+            {"id": 1, "rcMetadataResponse": {"rcMetadata": {"followState": "somethingNew"}}},
+            {"id": 2, "rcMetadataResponse": {"rcMetadata": {"l2ch": 5}}}
+        ]});
+        let states = parse_thread_states(&body).unwrap();
+        assert_eq!(states[0].follow, FeedFollow::Unknown);
+        assert_eq!(states[1].follow, FeedFollow::Unknown);
+    }
+
+    #[test]
+    fn markers_that_arrive_as_whole_floats_are_read_and_fractions_are_not() {
+        let body = json!({"posts": [
+            {"id": 1, "rcMetadataResponse": {"rcMetadata": {
+                "l2ch": 1783430602049.0, "l2chBookmark": 1783430602048.0}}},
+            {"id": 2, "rcMetadataResponse": {"rcMetadata": {"l2ch": 1.5}}}
+        ]});
+        let states = parse_thread_states(&body).unwrap();
+        assert_eq!(states[0].seen_reply_id, Some(1783430602049));
+        assert_eq!(states[0].unread_after, Some(1783430602048));
+        assert_eq!(states[1].seen_reply_id, None);
+    }
+
+    #[test]
     fn a_reply_marked_only_in_its_root_or_only_as_a_post_is_still_found() {
         let only_reply = json!({"posts": [{"id": "1", "replies": {"messages": [
             {"id": "2", "properties": {"isSharedInMain": true}}]}}]});
@@ -191,6 +392,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn followed_threads_batch_rejects_unrequested_channels_and_roots() {
+        let post = |container: &str, id: &str| json!({"containerId":container,"id":id,"rcMetadataResponse":{"rcMetadata":{"followState":"implicitFollow","l2chBookmark":"10"}}});
+        let pins = Pins::with_transport(
+            Canned {
+                body: json!({"posts":[post("a","23"),post("b","23"),post("a","99")]}),
+                requests: Mutex::new(Vec::new()),
+            },
+            "emea",
+        );
+        let entries = pins
+            .thread_batch(&[("team".into(), "a".into(), "23".into())])
+            .await
+            .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].1.unread_after, Some(10));
+        let requests = pins.transport.requests.lock().unwrap();
+        assert!(
+            requests[0]
+                .url
+                .ends_with("/batch/posts?includeRcMetadata=true")
+        );
+        assert_eq!(
+            requests[0].body,
+            Some(
+                json!({"postRequests":[{"teamId":"team","channelId":"a","postId":"23","threadType":"channel"}]})
+            )
+        );
+    }
+
+    #[tokio::test]
     async fn the_request_carries_the_team_thread_id_and_the_channel_like_the_web_client() {
         let pins = Pins::with_transport(
             Canned {
@@ -200,10 +431,11 @@ mod tests {
             "emea",
         );
         let found = pins
-            .shared_reply_ids("19:team@thread.tacv2", "19:c@thread.tacv2")
+            .channel_feed("19:team@thread.tacv2", "19:c@thread.tacv2")
             .await
             .unwrap();
-        assert_eq!(found, vec!["1102".to_owned()]);
+        assert_eq!(found.shared_reply_ids, vec!["1102".to_owned()]);
+        assert_eq!(found.threads.len(), 1);
         let url = pins.transport.requests.lock().unwrap()[0].url.clone();
         assert!(url.starts_with(
             "https://teams.cloud.microsoft/api/csa/emea/api/v1/containers/19%3Ac%40thread.tacv2/posts?"

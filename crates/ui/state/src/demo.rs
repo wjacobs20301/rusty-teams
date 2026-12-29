@@ -1330,6 +1330,15 @@ pub fn seed(store: &Store) {
     let _ = store.upsert_messages(&channel_messages());
     let _ = store.upsert_messages(&threads_channel_messages());
     // Jonas sent this reply to the channel as well, so it is a post of the channel too.
+    let _ = store.upsert_thread_states(
+        DEMO_THREADS_CHANNEL,
+        &["i1", "i3"].map(|root| store::ThreadStateRecord {
+            root_id: root.into(),
+            follow: Some(1),
+            seen_reply_id: None,
+            unread_after: None,
+        }),
+    );
     let _ = store.mark_shared_replies(DEMO_THREADS_CHANNEL, &["i3r2".to_owned()]);
     let _ = store.upsert_messages(&priority_messages());
     let _ = store.upsert_messages(&notes_messages());

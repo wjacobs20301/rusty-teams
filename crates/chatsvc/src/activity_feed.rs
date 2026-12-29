@@ -116,6 +116,63 @@ impl<T: MessageTransport> ActivityFeed<T> {
         )
     }
 
+    /// The web thread slice consumes private stream 48:threads. It is an index, not
+    /// authoritative evidence of follow or read state. Page only within this stream.
+    pub async fn thread_keys(&self) -> Result<Vec<(String, String)>> {
+        let base = format!(
+            "{}/{}{}",
+            self.conversation_url.rsplit_once('/').unwrap().0,
+            encode("48:threads"),
+            "/messages?"
+        );
+        let mut url = format!(
+            "{base}view=msnp24Equivalent|supportsMessageProperties&pageSize={PAGE_SIZE}&startTime=1"
+        );
+        let mut pages = std::collections::HashSet::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut keys = Vec::new();
+        // Match the web client's default 1000-item retention bound.
+        for _ in 0..5 {
+            if !pages.insert(url.clone()) {
+                break;
+            }
+            let response = self.transport.send(Request::get(&url)).await?;
+            ensure_success(&response)?;
+            let messages = response.body["messages"]
+                .as_array()
+                .ok_or_else(|| Error::UnexpectedAnswer("thread stream messages missing".into()))?;
+            for message in messages {
+                let props = &message["properties"];
+                if !props["deletetime"].is_null() {
+                    continue;
+                }
+                let Some(activity) = object_property(props, "activity") else {
+                    continue;
+                };
+                let (Some(channel), Some(root)) = (
+                    activity["sourceThreadId"].as_str(),
+                    crate::json_id::id_text(&activity["sourceReplyChainId"]),
+                ) else {
+                    continue;
+                };
+                let key = (channel.to_owned(), root);
+                if !key.0.is_empty() && !key.1.is_empty() && seen.insert(key.clone()) {
+                    keys.push(key);
+                }
+            }
+            let Some(next) = response
+                .body
+                .pointer("/_metadata/backwardLink")
+                .and_then(Value::as_str)
+                .filter(|link| link.starts_with(&base))
+            else {
+                break;
+            };
+            url = next.to_owned();
+        }
+        Ok(keys)
+    }
+
     pub async fn snapshot(&self) -> Result<ActivitySnapshot> {
         let answer = self
             .transport
@@ -502,6 +559,32 @@ mod tests {
         assert!(!snapshot.counts_for_bell(&item(250, false)));
         assert!(snapshot.counts_for_bell(&item(350, false)));
         assert!(!snapshot.counts_for_bell(&item(350, true)));
+    }
+
+    #[tokio::test]
+    async fn followed_threads_stream_deduplicates_and_bounds_pagination() {
+        let next = "https://teams.cloud.microsoft/api/chatsvc/emea/v1/users/ME/conversations/48%3Athreads/messages?syncState=2";
+        let entry =
+            json!({"properties":{"activity":{"sourceThreadId":"a","sourceReplyChainId":"42"}}});
+        let b = json!({"properties":{"activity":json!({"sourceThreadId":"b","sourceReplyChainId":42}).to_string()}});
+        let transport = Canned::new(vec![
+            (
+                200,
+                json!({"messages":[entry,entry,{"properties":{"deletetime":"1","activity":{"sourceThreadId":"c","sourceReplyChainId":"1"}}}],"_metadata":{"backwardLink":next}}),
+            ),
+            (
+                200,
+                json!({"messages":[b,{}],"_metadata":{"backwardLink":"https://example.invalid/next"}}),
+            ),
+        ]);
+        let feed = ActivityFeed::with_transport(&transport, "emea");
+        assert_eq!(
+            feed.thread_keys().await.unwrap(),
+            vec![
+                ("a".to_owned(), "42".to_owned()),
+                ("b".to_owned(), "42".to_owned())
+            ]
+        );
     }
 
     #[tokio::test]

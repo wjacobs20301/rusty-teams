@@ -1761,6 +1761,11 @@ sidebar:
     meetings: Toplantı sohbetleri
     muted: Sessize alınanlar
   quick_view:
+    threads: "Takip edilen konular"
+    threads_empty: "Yanıtları burada görmek için bir kanal konusunu takip edin."
+    caught_up: "Okunmamış konu yok."
+    unread_only: "Okunmamışlar"
+    show_all: "Tümünü göster"
     reminders: "Anımsatıcılar"
     reminders_empty: "Anımsatıcı yok. Bir iletinin ... menüsünde Bana hatırlat'ı kullanın."
     mentions: Bahsetmeler

@@ -939,6 +939,11 @@ sidebar:
     meetings: Vergaderingschats
     muted: Gedempt
   quick_view:
+    threads: "Gevolgde threads"
+    threads_empty: "Volg een kanaalthread om hier antwoorden te zien."
+    caught_up: "Geen ongelezen threads."
+    unread_only: "Alleen ongelezen"
+    show_all: "Alles tonen"
     mentions: Vermeldingen
     drafts: Concepten
     saved: Opgeslagen

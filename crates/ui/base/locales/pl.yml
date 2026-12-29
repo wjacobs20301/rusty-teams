@@ -1761,6 +1761,11 @@ sidebar:
     meetings: Czaty spotkań
     muted: Wyciszone
   quick_view:
+    threads: "Obserwowane wątki"
+    threads_empty: "Obserwuj wątek kanału, aby zobaczyć tu odpowiedzi."
+    caught_up: "Brak nieprzeczytanych wątków."
+    unread_only: "Nieprzeczytane"
+    show_all: "Pokaż wszystkie"
     reminders: "Przypomnienia"
     reminders_empty: "Brak przypomnień. Użyj Przypomnij mi w menu ... wiadomości."
     mentions: Wzmianki

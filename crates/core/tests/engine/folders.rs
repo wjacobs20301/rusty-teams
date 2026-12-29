@@ -1427,3 +1427,45 @@ async fn private_channel_layout_requires_owner_and_preserves_target() {
         assert_eq!(source.calls.lock().unwrap().len(), 2);
     }
 }
+
+#[tokio::test]
+async fn followed_threads_discovery_batches_verified_channel_roots_only() {
+    let fake = Arc::new(Fake::default());
+    let engine = engine_with(&fake, SyncConfig::default());
+    store_alpha_team(&engine);
+    engine
+        .store()
+        .replace_team_layout(&alpha_layout(false))
+        .unwrap();
+    let mut keys = (1..=41)
+        .map(|n| (SECRET.to_owned(), n.to_string()))
+        .collect::<Vec<_>>();
+    keys.push(("unknown".into(), "42".into()));
+    *fake.stream_keys.lock().unwrap() = keys;
+    engine.discover_followed_threads().await.unwrap();
+    assert_eq!(
+        fake.calls()
+            .into_iter()
+            .filter(|c| c.starts_with("thread_batch"))
+            .collect::<Vec<_>>(),
+        [
+            format!("thread_batch {GENERAL} 20"),
+            format!("thread_batch {GENERAL} 20"),
+            format!("thread_batch {GENERAL} 1")
+        ]
+    );
+    assert_eq!(engine.store().thread_states(SECRET).unwrap().len(), 41);
+    assert_eq!(
+        engine
+            .store()
+            .thread_state(SECRET, "1")
+            .unwrap()
+            .unwrap()
+            .unread_after,
+        Some(4)
+    );
+    assert!(engine.store().thread_states("unknown").unwrap().is_empty());
+    fake.stream_keys.lock().unwrap().clear();
+    engine.discover_followed_threads().await.unwrap();
+    assert_eq!(engine.store().thread_states(SECRET).unwrap().len(), 41);
+}

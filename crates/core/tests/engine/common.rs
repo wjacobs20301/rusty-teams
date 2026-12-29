@@ -128,6 +128,9 @@ pub(crate) struct Fake {
     pub(crate) thread_replies: Mutex<Vec<Message>>,
     /// What the channel feed names as sent to the channel as well; none makes the feed fail.
     pub(crate) feed_shared_replies: Mutex<Option<Vec<String>>>,
+    /// The thread state the feed names, read together with the shared replies.
+    pub(crate) stream_keys: Mutex<Vec<(String, String)>>,
+    pub(crate) feed_threads: Mutex<Vec<chatsvc::ThreadState>>,
     /// Reading the replies of this root fails with this status.
     pub(crate) failing_replies: Mutex<Option<(String, u16)>>,
     pub(crate) delta_fails: Mutex<bool>,
@@ -1564,14 +1567,44 @@ impl Remote for Handle {
         Ok(self.link_pages.lock().unwrap().clone())
     }
 
-    async fn shared_reply_ids(
+    async fn thread_keys(&self) -> Result<Vec<(String, String)>> {
+        Ok(self.stream_keys.lock().unwrap().clone())
+    }
+
+    async fn thread_batch(
+        &self,
+        keys: &[(String, String, String)],
+    ) -> Result<Vec<(String, chatsvc::ThreadState)>> {
+        self.record(format!("thread_batch {} {}", keys[0].0, keys.len()));
+        Ok(keys
+            .iter()
+            .map(|(_, channel, root)| {
+                (
+                    channel.clone(),
+                    chatsvc::ThreadState {
+                        root_id: root.clone(),
+                        follow: chatsvc::FeedFollow::State(
+                            chatsvc::PostFollowState::ImplicitFollow,
+                        ),
+                        seen_reply_id: None,
+                        unread_after: Some(4),
+                    },
+                )
+            })
+            .collect())
+    }
+
+    async fn channel_feed(
         &self,
         team_thread_id: &str,
         channel_id: &str,
-    ) -> Result<Vec<String>> {
+    ) -> Result<chatsvc::ChannelFeed> {
         self.record(format!("channel_feed {team_thread_id} {channel_id}"));
         match self.feed_shared_replies.lock().unwrap().clone() {
-            Some(shared_reply_ids) => Ok(shared_reply_ids),
+            Some(shared_reply_ids) => Ok(chatsvc::ChannelFeed {
+                shared_reply_ids,
+                threads: self.feed_threads.lock().unwrap().clone(),
+            }),
             None => unsupported(),
         }
     }

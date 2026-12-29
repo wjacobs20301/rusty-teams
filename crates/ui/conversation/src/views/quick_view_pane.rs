@@ -298,6 +298,7 @@ pub struct QuickViewPane {
     detail_conversation: Option<Entity<ConversationView>>,
     covered: bool,
     reminder_filters: Vec<ReminderFilter>,
+    unread_only: bool,
     _observations: [Subscription; 2],
 }
 
@@ -353,6 +354,7 @@ impl QuickViewPane {
             detail_conversation: None,
             covered: false,
             reminder_filters: Vec::new(),
+            unread_only: false,
             _observations: observations,
         }
     }
@@ -391,6 +393,80 @@ impl QuickViewPane {
                 today,
                 offset,
             ),
+            QuickView::FollowedThreads => {
+                let mut groups = std::collections::HashMap::<String, Vec<String>>::new();
+                for t in state
+                    .followed_threads()
+                    .iter()
+                    .filter(|t| !self.unread_only || t.unread)
+                {
+                    groups
+                        .entry(t.channel.clone())
+                        .or_default()
+                        .push(t.latest.clone());
+                }
+                let mut messages = groups
+                    .into_iter()
+                    .filter_map(|(id, ids)| {
+                        Some((id.clone(), state.store.messages_by_id(&id, &ids).ok()?))
+                    })
+                    .collect::<std::collections::HashMap<_, _>>();
+                state
+                    .followed_threads()
+                    .iter()
+                    .filter_map(|t| {
+                        if self.unread_only && !t.unread {
+                            return None;
+                        }
+                        let message = messages
+                            .get_mut(&t.channel)
+                            .and_then(|items| items.remove(&t.latest));
+                        if message.as_ref().is_some_and(|m| m.deleted) {
+                            return None;
+                        }
+                        let (author_id, author, time, preview) = match message {
+                            Some(m) => (
+                                m.sender_id,
+                                m.sender_name
+                                    .unwrap_or_else(|| tr("quick_view.unknown_author")),
+                                time_label(m.created_at, today, offset),
+                                store::plain_text(&m.body_html),
+                            ),
+                            None => (
+                                None,
+                                tr("conversation.thread_pane.threads"),
+                                DateTime::from_timestamp_millis(t.updated)
+                                    .filter(|_| t.updated > 0)
+                                    .map(|time| time_label(time, today, offset))
+                                    .unwrap_or_default(),
+                                tr("conversation.header.not_up_to_date"),
+                            ),
+                        };
+                        let place = place_of(&state.sidebar, &t.channel)?;
+                        Some(QuickRow {
+                            conversation_id: t.channel.clone(),
+                            message_id: Some(t.latest.clone()),
+                            root_id: Some(t.root.clone()),
+                            reminder: false,
+                            due: false,
+                            avatar: None,
+                            team_avatar: None,
+                            presence_user: None,
+                            is_group: false,
+                            author_id,
+                            author,
+                            place: if t.unread {
+                                format!("● {place}")
+                            } else {
+                                place
+                            },
+                            time,
+                            preview,
+                            saved: None,
+                        })
+                    })
+                    .collect()
+            }
             QuickView::Drafts => draft_rows(&state.local_previews, &state.sidebar),
             QuickView::Saved => saved_rows(
                 state.saved.items(),
@@ -464,7 +540,7 @@ impl QuickViewPane {
         cx.notify();
     }
 
-    fn header(&self, view: QuickView, count: usize) -> Div {
+    fn header(&self, view: QuickView, count: usize, cx: &Context<Self>) -> Div {
         h_flex()
             .h(px(HEADER_HEIGHT))
             .flex_none()
@@ -478,6 +554,29 @@ impl QuickViewPane {
                     .text_color(theme::text())
                     .child(view.title()),
             )
+            .when(view == QuickView::FollowedThreads, |header| {
+                header.child(
+                    div()
+                        .id("filter-threads")
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .bg(theme::surface_raised())
+                        .text_color(theme::accent_text())
+                        .hover(|item| item.bg(theme::row_hover()))
+                        .cursor_pointer()
+                        .text_size(theme::text_label())
+                        .child(tr(if self.unread_only {
+                            "sidebar.quick_view.show_all"
+                        } else {
+                            "sidebar.quick_view.unread_only"
+                        }))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.unread_only = !this.unread_only;
+                            cx.notify();
+                        })),
+                )
+            })
             .when(view != QuickView::Saved && count > 0, |header| {
                 header.child(
                     div()
@@ -580,6 +679,10 @@ impl QuickViewPane {
         } else {
             theme::text_muted()
         };
+        let root_id = row
+            .root_id
+            .clone()
+            .filter(|_| self.app.read(cx).quick_view == Some(QuickView::FollowedThreads));
         let directory = &self.app.read(cx).directory;
         h_flex()
             .id(ElementId::Name(format!("quick-row-{index}").into()))
@@ -645,7 +748,22 @@ impl QuickViewPane {
             )
             .children(unsave)
             .children(complete)
-            .on_click(cx.listener(move |_, _, _, cx| {
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let (Some(root), Some(id)) = (&root_id, &message_id) {
+                    this.app.update(cx, |state, cx| {
+                        state.jump_to(
+                            crate::app_state::MessageJump {
+                                selection: crate::app_state::Selection::Channel(
+                                    conversation_id.clone(),
+                                ),
+                                root_message_id: Some(root.clone()),
+                                message_id: id.clone(),
+                            },
+                            cx,
+                        )
+                    });
+                    return;
+                }
                 cx.emit(QuickViewEvent::Open {
                     conversation_id: conversation_id.clone(),
                     message_id: message_id.clone(),
@@ -844,6 +962,7 @@ impl QuickViewPane {
         count: usize,
         mut max_row_width: Option<f32>,
         filters: Option<Div>,
+        cx: &Context<Self>,
     ) -> Div {
         if list.is_empty() {
             max_row_width = None;
@@ -855,12 +974,16 @@ impl QuickViewPane {
                     .text_center()
                     .text_size(theme::text_label())
                     .text_color(theme::text_muted())
-                    .child(view.empty_text())
+                    .child(if view == QuickView::FollowedThreads && self.unread_only {
+                        tr("sidebar.quick_view.caught_up")
+                    } else {
+                        view.empty_text()
+                    })
                     .into_any_element(),
             );
         }
         v_flex()
-            .child(self.header(view, count))
+            .child(self.header(view, count, cx))
             .child(div().w_full().h(px(1.)).flex_none().bg(theme::border()))
             .children(filters)
             .child(with_top_edge(
@@ -939,7 +1062,7 @@ impl Render for QuickViewPane {
                 .bg(theme::surface())
                 .overflow_hidden()
                 .child(
-                    self.list_column(view, list, rows.len(), None, None)
+                    self.list_column(view, list, rows.len(), None, None, cx)
                         .w(px(SAVED_LIST_WIDTH))
                         .max_w(relative(0.55))
                         .flex_none()
@@ -961,7 +1084,7 @@ impl Render for QuickViewPane {
             .map(|(index, row)| self.row(row, index, cx))
             .collect();
         let filters = (view == QuickView::Reminders).then(|| self.reminder_filter_bar(cx));
-        self.list_column(view, list, rows.len(), Some(LIST_MAX_WIDTH), filters)
+        self.list_column(view, list, rows.len(), Some(LIST_MAX_WIDTH), filters, cx)
             .debug_selector(|| "shell/islands/main".into())
             .flex_1()
             .w_full()
