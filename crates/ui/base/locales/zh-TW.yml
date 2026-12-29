@@ -2874,7 +2874,7 @@ channel_dialog:
   threads_detail: "在底部聊天，在側邊面板查看回覆。"
   layout_read_only: "唯讀模式下無法變更版面配置。"
   layout_offline: "請重新連線至 Teams 以變更版面配置。"
-  layout_partial: "詳細資料已儲存。無法確認版面配置。"
+  layout_partial: "詳細資料已儲存。無法確認版面配置。請重新整理頻道後再試一次。"
   layout_saving: "正在儲存頻道版面配置…"
   layout_loading: "正在透過 Teams 檢查頻道版面配置…"
   layout_unavailable: "無法驗證團隊、頻道類型或編輯權限。請在 Teams 中檢查頻道後再試一次。"

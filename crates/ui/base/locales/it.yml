@@ -2874,7 +2874,7 @@ channel_dialog:
   threads_detail: "Scrivi in basso e apri le risposte nel pannello laterale."
   layout_read_only: "Layout bloccato in sola lettura."
   layout_offline: "Riconnettiti a Teams per modificare il layout."
-  layout_partial: "Dettagli salvati. Layout non confermato."
+  layout_partial: "Dettagli salvati. Layout non confermato. Aggiorna il canale prima di riprovare."
   layout_saving: "Salvataggio del layout del canale…"
   layout_loading: "Verifica del layout del canale in Teams…"
   layout_unavailable: "Impossibile verificare il team, il tipo di canale o le autorizzazioni di modifica. Controlla il canale in Teams e riprova."
