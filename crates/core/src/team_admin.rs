@@ -120,16 +120,38 @@ impl<R: Remote> SyncEngine<R> {
             return Ok(());
         }
         let address = self.existing_channel(channel_id)?;
-        if address.team_thread_id != team || address.substrate_group_id.is_some() {
+        let private = self.store.channel(channel_id)?.is_some_and(|c| {
+            c.membership_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("private"))
+        });
+        if address.team_thread_id != team || (!private && address.substrate_group_id.is_some()) {
+            return Err(Error::Unsupported("channel identity changed"));
+        }
+        let ids = if address.substrate_group_id.is_some() {
+            Some(self.mailbox_ids().await?)
+        } else {
+            None
+        };
+        let mailbox = ids.as_ref().map(|(object_id, tenant_id)| Mailbox {
+            object_id,
+            tenant_id,
+        });
+        if self.store.editable_channel_layout(channel_id)? != Some((team.clone(), current))
+            || self.store.channel_substrate_group_id(channel_id)? != address.substrate_group_id
+        {
             return Err(Error::Unsupported("channel identity changed"));
         }
         self.folder_source()?
-            .set_channel_layout(address.existing(), threaded)
+            .set_channel_layout(address.existing(), threaded, mailbox)
             .await?;
-        if !self
-            .store
-            .save_confirmed_channel_layout(&team, channel_id, threaded)?
-        {
+        if !self.store.save_confirmed_layout_for_target(
+            &team,
+            channel_id,
+            threaded,
+            private,
+            address.substrate_group_id.as_deref(),
+        )? {
             return Err(Error::Unsupported("channel changed during layout save"));
         }
         let _ = self.events.send(CoreEvent::ChannelLayoutChanged {

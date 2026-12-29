@@ -112,6 +112,7 @@ fn check(name: &str, request: &Request) {
         Some("presence") => PRESENCE_SERVICE,
         Some("personal") => PERSONAL_SERVICE,
         Some("middle tier") => MIDDLE_TIER,
+        Some("provisioning") => "https://teams.cloud.microsoft/fabric/emea/templates/api/",
         _ => SERVICE,
     };
     let sent = decoded(request.url.strip_prefix(service).expect("another service"));
@@ -389,9 +390,49 @@ async fn channel_layout_writes_only_modality() {
                     substrate_group_id: None,
                 },
                 threaded,
+                None,
             )
             .await
             .unwrap();
         check(name, &recorder.only());
+    }
+}
+
+#[tokio::test]
+async fn private_channel_layout_uses_provisioning_and_only_modality() {
+    for (name, threaded) in [("private threads", true), ("private posts", false)] {
+        let mt = Recorder::default();
+        let ps = Recorder::answering(json!({}));
+        let admin = TeamAdmin::with_transports(&mt, &ps, "emea");
+        let target = chatsvc::ExistingChannel {
+            team_thread_id: "team",
+            group_id: "group",
+            channel_id: "channel",
+            substrate_group_id: Some("private"),
+        };
+        assert!(
+            admin
+                .set_channel_layout(target, threaded, None)
+                .await
+                .is_err()
+        );
+        admin
+            .set_channel_layout(
+                target,
+                threaded,
+                Some(chatsvc::Mailbox {
+                    object_id: "me",
+                    tenant_id: "tenant",
+                }),
+            )
+            .await
+            .unwrap();
+        let sent = ps.only();
+        check(name, &sent);
+        assert!(
+            sent.headers
+                .contains(&("X-AnchorMailbox".to_owned(), "OID:me@tenant".to_owned()))
+        );
+        assert!(mt.requests.lock().unwrap().is_empty());
     }
 }

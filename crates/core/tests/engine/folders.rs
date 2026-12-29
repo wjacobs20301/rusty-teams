@@ -396,12 +396,14 @@ impl FolderSource for FakeFolders {
         &'a self,
         channel: chatsvc::ExistingChannel<'a>,
         threaded: bool,
+        mailbox: Option<chatsvc::Mailbox<'a>>,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.calls.lock().unwrap().push(format!(
                 "layout {} {} {threaded}",
                 channel.team_thread_id, channel.channel_id
             ));
+            assert_eq!(channel.substrate_group_id.is_some(), mailbox.is_some());
             if self.layout.is_empty() {
                 return Err(Error::Unsupported("unconfirmed"));
             }
@@ -1385,5 +1387,43 @@ async fn channel_layout_requires_rights_and_confirmation() {
             *source.calls.lock().unwrap(),
             [format!("layout {GENERAL} {SECRET} true")]
         );
+    }
+}
+
+#[tokio::test]
+async fn private_channel_layout_requires_owner_and_preserves_target() {
+    for substrate in [None, Some("private-group")] {
+        let fake = Arc::new(Fake::default());
+        let mut source = FakeFolders::new();
+        let mut layout = alpha_layout(false);
+        layout[0].rights.edit_channel = true;
+        layout[0].channels[1].substrate_group_id = substrate.map(str::to_owned);
+        Arc::get_mut(&mut source).unwrap().layout = layout.clone();
+        let engine = engine_with(&fake, SyncConfig::default()).with_folder_source(source.clone());
+        store_alpha_team(&engine);
+        let store = engine.store();
+        store.set_meta("me_user_id", "me").unwrap();
+        store.set_meta("me_home_tenant_id", "tenant").unwrap();
+        let mut channel = store.channel(SECRET).unwrap().unwrap();
+        channel.membership_type = Some("private".into());
+        store.upsert_channels(&[channel.clone()]).unwrap();
+        store.replace_team_layout(&layout).unwrap();
+        assert!(engine.set_channel_layout(SECRET, true).await.is_err());
+        assert!(source.calls.lock().unwrap().is_empty());
+        layout[0].rights.owner = true;
+        store.replace_team_layout(&layout).unwrap();
+        engine.set_channel_layout(SECRET, true).await.unwrap();
+        assert!(store.channel_threaded(SECRET).unwrap());
+        assert!(
+            !store
+                .save_confirmed_layout_for_target(GENERAL, SECRET, false, true, Some("wrong"))
+                .unwrap()
+        );
+        engine.set_channel_layout(SECRET, false).await.unwrap();
+        assert!(!store.channel_threaded(SECRET).unwrap());
+        channel.membership_type = Some("shared".into());
+        store.upsert_channels(&[channel]).unwrap();
+        assert!(engine.set_channel_layout(SECRET, true).await.is_err());
+        assert_eq!(source.calls.lock().unwrap().len(), 2);
     }
 }

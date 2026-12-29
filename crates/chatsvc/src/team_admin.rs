@@ -338,21 +338,14 @@ impl<T: CsaTransport> TeamAdmin<T> {
         &self,
         channel: ExistingChannel<'_>,
         threaded: bool,
+        mailbox: Option<Mailbox<'_>>,
     ) -> Result<()> {
-        if channel.substrate_group_id.is_some() {
-            return Err(Error::UnexpectedAnswer(
-                "expected a standard channel".into(),
-            ));
-        }
-        let answer = self
-            .middle_tier
-            .send(with_headers(Request::with_body(
-                Method::Patch,
-                self.middle_tier_channel_url(channel),
-                json!({"chatModalityType": if threaded {"Conversational"} else {"PostReply"}}),
-            )))
-            .await?;
-        ensure_success(&answer)
+        self.patch_channel(
+            channel,
+            json!({"chatModalityType": if threaded {"Conversational"} else {"PostReply"}}),
+            mailbox,
+        )
+        .await
     }
 
     pub async fn update_channel(
@@ -361,7 +354,16 @@ impl<T: CsaTransport> TeamAdmin<T> {
         edit: ChannelEdit<'_>,
         mailbox: Mailbox<'_>,
     ) -> Result<()> {
-        let body = channel_edit_body(edit);
+        self.patch_channel(channel, channel_edit_body(edit), Some(mailbox))
+            .await
+    }
+
+    async fn patch_channel(
+        &self,
+        channel: ExistingChannel<'_>,
+        body: Value,
+        mailbox: Option<Mailbox<'_>>,
+    ) -> Result<()> {
         let answer = match channel.substrate_group_id {
             None => {
                 self.middle_tier
@@ -373,6 +375,8 @@ impl<T: CsaTransport> TeamAdmin<T> {
                     .await?
             }
             Some(substrate_group_id) => {
+                let mailbox = mailbox
+                    .ok_or_else(|| Error::UnexpectedAnswer("missing channel mailbox".into()))?;
                 let request = Request::with_body(
                     Method::Patch,
                     self.provisioning_channel_url(channel, substrate_group_id, mailbox),
