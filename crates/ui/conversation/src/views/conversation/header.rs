@@ -590,7 +590,7 @@ impl ConversationView {
                     IconName::Bell
                 })
                 .tooltip(crate::post_follow::follow_label(following))
-                .on_click(cx.listener(move |view, _, cx| {
+                .on_click(cx.listener(move |view, _, _, cx| {
                     view.app.update(cx, |app, cx| {
                         app.set_post_followed(&channel, &root, !following, cx)
                     });

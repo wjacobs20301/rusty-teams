@@ -2449,7 +2449,22 @@ async fn save_uses_the_message_id_as_root_in_chats() {
 async fn post_follow_writes_as_the_signed_in_user() {
     let fake = Arc::new(Fake::default());
     let engine = channel_engine(&fake).await;
+    let mut record = store::ThreadStateRecord {
+        root_id: "3".into(),
+        follow: Some(1),
+        seen_reply_id: Some(15),
+        unread_after: Some(12),
+    };
+    engine
+        .store()
+        .upsert_thread_states(CHANNEL, &[record.clone()])
+        .unwrap();
     engine.set_post_followed(CHANNEL, "3", false).await.unwrap();
+    record.follow = Some(3);
+    assert_eq!(
+        engine.store().thread_state(CHANNEL, "3").unwrap(),
+        Some(record)
+    );
     assert_eq!(
         fake.calls().last().unwrap(),
         &format!("follow {ME} {CHANNEL} 3 false")
