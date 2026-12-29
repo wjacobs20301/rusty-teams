@@ -1068,3 +1068,7 @@ channel_dialog:
   layout_unavailable: "Het team, het kanaaltype of de bewerkingsrechten konden niet worden bevestigd. Controleer het kanaal in Teams en probeer het opnieuw."
   layout_shared: "De indeling verandert voor iedereen in dit kanaal."
   layout_failed: "Teams kon de wijziging niet bevestigen. Vernieuw het kanaal."
+
+state:
+  outbox:
+    check_delivery: "Bezorging onzeker. Controleer het gesprek voordat je het opnieuw probeert."

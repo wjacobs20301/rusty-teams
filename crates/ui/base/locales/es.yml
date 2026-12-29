@@ -1083,3 +1083,7 @@ channel_dialog:
   layout_unavailable: "No se pudo verificar el equipo, el tipo de canal o los permisos de edición. Revisa el canal en Teams y vuelve a intentarlo."
   layout_shared: "El diseño cambiará para todos los miembros del canal."
   layout_failed: "Teams no pudo confirmar el cambio. Actualiza el canal."
+
+state:
+  outbox:
+    check_delivery: "Entrega incierta. Revisa la conversación antes de volver a intentarlo."

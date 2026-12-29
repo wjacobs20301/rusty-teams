@@ -251,6 +251,17 @@ fn sent_files_match(
     true
 }
 
+// A full page that ends inside the replay window cannot rule out a previous
+// delivery. Ask the user rather than reposting after a lost acknowledgement.
+// Include ties at the boundary because timestamps can have millisecond precision.
+fn history_truncated(recent: &[MessageRecord], record: &OutboxRecord) -> bool {
+    recent.len() >= RECENT_MESSAGES
+        && recent.first().is_some_and(|oldest| {
+            oldest.created_at
+                >= record.created_at - chrono::Duration::seconds(DUPLICATE_WINDOW_SECONDS)
+        })
+}
+
 async fn personal_needs_review(
     session: &session::Session,
     store: &Store,
@@ -271,7 +282,7 @@ async fn personal_needs_review(
     let Ok(recent) = store.messages(&record.conversation_id, None, RECENT_MESSAGES) else {
         return true;
     };
-    needs_review(&recent, &me, record, outgoing)
+    history_truncated(&recent, record) || needs_review(&recent, &me, record, outgoing)
 }
 
 async fn work_needs_review(
@@ -302,6 +313,9 @@ async fn work_needs_review(
             .store()
             .messages(&record.conversation_id, None, RECENT_MESSAGES)?,
     };
+    if record.target != OutboxTarget::Thread && history_truncated(&recent, record) {
+        return Ok(true);
+    }
     if !outgoing.files.is_empty() {
         let since = record.created_at - chrono::Duration::seconds(DUPLICATE_WINDOW_SECONDS);
         return Ok(recent.iter().any(|message| {
@@ -1152,6 +1166,18 @@ mod tests {
         assert!(sent_files_match(&sent, &outgoing, None));
         outgoing.files.push(outgoing.files[0].clone());
         assert!(!sent_files_match(&sent, &outgoing, None));
+    }
+
+    #[test]
+    fn outbox_replay_stops_when_later_messages_fill_the_page() {
+        let record = sending("lost-ack", "busy", 30);
+        let mut recent = vec![message("someone", 31, "later"); RECENT_MESSAGES];
+        assert!(history_truncated(&recent, &record));
+        recent[0].created_at = sent_at(25);
+        assert!(history_truncated(&recent, &record));
+        recent[0].created_at = sent_at(24);
+        assert!(!history_truncated(&recent, &record));
+        assert!(!history_truncated(&recent[1..], &record));
     }
 
     #[test]
