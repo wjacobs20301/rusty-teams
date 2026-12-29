@@ -62,7 +62,7 @@ impl Store {
     }
 
     /// Discovery fills holes only. A batch may lack read markers and may have been
-    /// overtaken by a channel refresh. Never replace an existing channel-feed record.
+    /// overtaken by a channel refresh. Fill an unknown follow without touching read markers or explicit decisions.
     pub fn seed_discovered_threads(
         &self,
         channel: &str,
@@ -74,7 +74,9 @@ impl Store {
         {
             let mut insert=transaction.prepare(
                 "INSERT INTO thread_state (conversation_id, root_id, follow, seen_reply_id, unread_after)
-                 VALUES (?1,?2,?3,?4,?5) ON CONFLICT(conversation_id,root_id) DO NOTHING")?;
+                 VALUES (?1,?2,?3,?4,?5) ON CONFLICT(conversation_id,root_id) DO UPDATE
+                 SET follow=excluded.follow
+                 WHERE thread_state.follow IS NULL AND excluded.follow IS NOT NULL")?;
             for state in states {
                 changed |= insert.execute(params![
                     channel,
@@ -262,6 +264,26 @@ mod tests {
         );
         assert_eq!(store.thread_state("19:a", "2").unwrap(), None);
         assert_eq!(store.thread_state("19:b", "1").unwrap(), None);
+    }
+
+    #[test]
+    fn discovery_fills_only_unknown_follows_and_keeps_read_markers() {
+        let store = Store::open_in_memory().unwrap();
+        for (root, known) in [("1", None), ("2", Some(0)), ("3", Some(3))] {
+            store
+                .upsert_thread_states("c", &[state(root, known, Some(40))])
+                .unwrap();
+            let mut discovered = state(root, Some(1), None);
+            discovered.seen_reply_id = None;
+            assert_eq!(
+                store.seed_discovered_threads("c", &[discovered]).unwrap(),
+                known.is_none()
+            );
+            assert_eq!(
+                store.thread_state("c", root).unwrap(),
+                Some(state(root, known.or(Some(1)), Some(40)))
+            );
+        }
     }
 
     #[test]
