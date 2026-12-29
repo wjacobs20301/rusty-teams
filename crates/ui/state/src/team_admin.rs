@@ -207,25 +207,32 @@ impl AppState {
         cx.notify();
     }
 
+    pub fn channel_layout_saving(&self, id: &str) -> bool {
+        self.saving_channel_layouts.contains(id)
+    }
+
+    /// True only if the editor can close because the save was accepted.
+    #[must_use]
     pub fn set_channel_layout(
         &mut self,
         id: &str,
         threaded: bool,
-        details: Option<(String, Option<String>)>,
+        details: Option<(Option<String>, Option<String>)>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let failure = app_base::ui_locale::tr("channel_dialog.layout_failed");
         if self.editable_channel_layout(id).is_none() {
             self.raise_notice(failure, None, cx);
-            return;
+            return false;
         }
         match self.chat_action_engine(cx) {
             Some(Some(engine)) => {
                 let id = id.to_owned();
                 let saving = app_base::ui_locale::tr("channel_dialog.layout_saving");
                 if !self.saving_channel_layouts.insert(id.clone()) {
-                    return;
+                    return false;
                 }
+                cx.notify();
                 self.raise_notice(saving, None, cx);
                 let notice = self.notice_count;
                 let target = id.clone();
@@ -233,7 +240,7 @@ impl AppState {
                 let result = crate::runtime::spawn(async move {
                     if let Some((name, description)) = details {
                         engine
-                            .edit_channel(&target, &name, description.as_deref())
+                            .edit_channel(&target, name.as_deref(), description.as_deref())
                             .await?;
                     }
                     Ok::<_, teams_core::Error>(engine.set_channel_layout(&target, threaded).await)
@@ -249,6 +256,7 @@ impl AppState {
                     };
                     let _ = this.update(cx, |state, cx| {
                         state.saving_channel_layouts.remove(&id);
+                        cx.notify();
                         if state.notice.as_ref().is_some_and(|n| n.id == notice) {
                             state.dismiss_notice(cx);
                         }
@@ -269,16 +277,18 @@ impl AppState {
                     self.apply_channel_layout(id, cx);
                 } else {
                     self.raise_notice(failure, None, cx);
+                    return false;
                 }
             }
-            None => {}
+            None => return false,
         }
+        true
     }
 
     pub fn edit_channel(
         &mut self,
         channel_id: &str,
-        name: &str,
+        name: Option<&str>,
         description: Option<&str>,
         cx: &mut Context<Self>,
     ) {
@@ -287,14 +297,14 @@ impl AppState {
         };
         let (channel_id, name, description) = (
             channel_id.to_owned(),
-            name.to_owned(),
+            name.map(str::to_owned),
             description.map(str::to_owned),
         );
         self.run_channel_action(
             edit_channel_failure(),
             async move {
                 engine
-                    .edit_channel(&channel_id, &name, description.as_deref())
+                    .edit_channel(&channel_id, name.as_deref(), description.as_deref())
                     .await
             },
             |_, _| {},
