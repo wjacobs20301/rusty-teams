@@ -20,7 +20,6 @@ const ERROR_SIZE: f32 = 12.;
 #[derive(Clone, Copy)]
 enum LayoutField {
     Hidden,
-    Private,
     ReadOnly,
     Offline,
     Loading,
@@ -32,8 +31,6 @@ impl LayoutField {
     fn for_channel(app: &AppState, id: &str) -> Self {
         if !app.channel_admin(id).can_edit {
             Self::Hidden
-        } else if app.channel_is_private(id) {
-            Self::Private
         } else if app.mode.read_only {
             Self::ReadOnly
         } else if !app.mode.demo && app.engine.is_none() {
@@ -461,7 +458,6 @@ impl Render for EditChannelForm {
             .when(!matches!(self.layout, LayoutField::Hidden), |form| {
                 let message = match self.layout {
                     LayoutField::Hidden => return form,
-                    LayoutField::Private => "channel_dialog.layout_private",
                     LayoutField::ReadOnly => "channel_dialog.layout_read_only",
                     LayoutField::Offline => "channel_dialog.layout_offline",
                     LayoutField::Loading => "channel_dialog.layout_loading",
@@ -642,7 +638,6 @@ mod channel_edit_tests {
             LayoutField::ready(true),
             LayoutField::ready(false),
             LayoutField::Hidden,
-            LayoutField::Private,
             LayoutField::ReadOnly,
             LayoutField::Offline,
             LayoutField::Unavailable,

@@ -316,7 +316,7 @@ impl Store {
         Ok(())
     }
 
-    /// Only edit a verified standard channel with channel editing rights.
+    /// Standard channels require edit rights. Private channels follow the existing owner-only edit policy.
     pub fn editable_channel_layout(&self, id: &str) -> Result<Option<(String, bool)>> {
         let connection = self.read()?;
         Ok(connection
@@ -326,8 +326,9 @@ impl Store {
              JOIN team_layout t ON t.team_id = c.team_id
              JOIN meta m ON m.key = 'verified_team_thread:' || c.team_id
              JOIN channels g ON g.id = m.value AND g.team_id = c.team_id
-             WHERE c.id = ?1 AND lower(c.membership_type) = 'standard'
-               AND t.edit_channel = 1 AND l.general = 0 AND l.substrate_group_id IS NULL
+             WHERE c.id = ?1 AND l.general = 0
+               AND ((lower(c.membership_type) = 'standard' AND t.edit_channel = 1 AND l.substrate_group_id IS NULL)
+                 OR (lower(c.membership_type) = 'private' AND t.owner = 1))
                AND g.id <> c.id AND g.id <> ''",
             )?
             .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -341,15 +342,28 @@ impl Store {
         id: &str,
         threaded: bool,
     ) -> Result<bool> {
+        self.save_confirmed_layout_for_target(team_thread, id, threaded, false, None)
+    }
+
+    pub fn save_confirmed_layout_for_target(
+        &self,
+        team_thread: &str,
+        id: &str,
+        threaded: bool,
+        private: bool,
+        substrate: Option<&str>,
+    ) -> Result<bool> {
         Ok(self.lock()?.execute(
             "UPDATE channel_layout SET threaded=?2 WHERE channel_id=?1 AND general=0
-             AND substrate_group_id IS NULL AND EXISTS (
-                SELECT 1 FROM channels c
+             AND substrate_group_id IS ?4 AND EXISTS (
+                SELECT 1 FROM channels c JOIN team_layout t ON t.team_id=c.team_id
                 JOIN meta m ON m.key='verified_team_thread:' || c.team_id
                 JOIN channels g ON g.id=m.value AND g.team_id=c.team_id
-                WHERE c.id=?1 AND lower(c.membership_type)='standard' AND g.id=?3 AND g.id<>c.id
+                WHERE c.id=?1 AND g.id=?3 AND g.id<>c.id AND g.id<>''
+                  AND ((?5=0 AND lower(c.membership_type)='standard' AND t.edit_channel=1 AND ?4 IS NULL)
+                    OR (?5=1 AND lower(c.membership_type)='private' AND t.owner=1))
              )",
-            params![id, threaded, team_thread],
+            params![id, threaded, team_thread, substrate, private],
         )? == 1)
     }
 

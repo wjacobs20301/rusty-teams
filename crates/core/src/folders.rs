@@ -184,6 +184,7 @@ pub trait FolderSource: Send + Sync {
         &'a self,
         _channel: ExistingChannel<'a>,
         _threaded: bool,
+        _mailbox: Option<Mailbox<'a>>,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async { Err(Error::Unsupported("channel layout without chatsvc")) })
     }
@@ -351,11 +352,12 @@ impl FolderSource for ChatsvcFolderSource {
         &'a self,
         channel: ExistingChannel<'a>,
         threaded: bool,
+        mailbox: Option<Mailbox<'a>>,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let start = std::time::Instant::now();
             self.team_admin
-                .set_channel_layout(channel, threaded)
+                .set_channel_layout(channel, threaded, mailbox)
                 .await?;
             let written = std::time::Instant::now();
             let saved = self
