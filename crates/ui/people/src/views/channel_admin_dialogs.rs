@@ -127,7 +127,7 @@ impl EditChannelForm {
                 {
                     form.confirm_name(channel.name, window, cx);
                 }
-                form.layout = LayoutField::for_channel(app, &form.channel_id);
+                form.layout = LayoutField::for_channel(state.read(cx), &form.channel_id);
                 window.refresh();
                 cx.notify();
             }),
