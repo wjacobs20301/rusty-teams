@@ -59,41 +59,37 @@ pub fn is_bundled() -> bool {
     NSBundle::mainBundle().bundleIdentifier().is_some()
 }
 
-/// Override the running Dock icon without modifying the signed app bundle.
-pub fn set_dock_icon(png: &[u8]) {
+thread_local! {
+    static ART: std::cell::RefCell<super::dock_art::DockArt> = Default::default();
+}
+
+fn redraw(change: impl FnOnce(&mut super::dock_art::DockArt)) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    let app = NSApplication::sharedApplication(mtm);
-    let default = png == app_base::app_icon::ORIGINAL;
-    if default && is_bundled() {
-        // Passing nil restores the original bundle icon.
-        unsafe { app.setApplicationIconImage(None) };
-        return;
-    }
-    let data = if default {
-        NSData::with_bytes(DOCK_ICON_PNG)
+    let png = ART.with_borrow_mut(|art| {
+        change(art);
+        art.render(DOCK_ICON_PNG, is_bundled())
+    });
+    let image =
+        png.and_then(|bytes| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&bytes)));
+    unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
+}
+
+pub fn set_dock_icon(png: &[u8]) {
+    let accent = if png == app_base::app_icon::ORIGINAL {
+        None
     } else {
         let Ok(padded) = super::dock_art::padded_icon(png) else {
             return;
         };
-        NSData::with_bytes(&padded)
+        Some(padded)
     };
-    let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
-        return;
-    };
-    unsafe { app.setApplicationIconImage(Some(&image)) };
+    redraw(|art| art.accent = accent);
 }
 
-/// Without a count the app gets the icon of its bundle back.
 fn draw_into_icon(count: usize) {
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    let image = text(count)
-        .and_then(|text| crate::notify::badge::icon_with_count(DOCK_ICON_PNG, &text))
-        .and_then(|png| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png)));
-    unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
+    redraw(|art| art.label = text(count));
 }
 
 fn text(count: usize) -> Option<String> {

@@ -51,16 +51,16 @@ struct JumboEmoticon {
 }
 
 /// An emoji without a Teams picture: its Fluent Emoji 3D picture if there is one, else the font.
-/// The font glyph stands in while the picture loads or if it cannot.
+/// Reserve the image slot until loading finishes. Use the font only on failure.
 fn glyph(emoji: &JumboEmoji) -> AnyElement {
     let Some(path) = app_ui_kit::emoji::fluent::picture_path(&emoji.glyph) else {
         return font_glyph(&emoji.glyph);
     };
-    let (loading, fallback) = (emoji.glyph.clone(), emoji.glyph.clone());
+    let fallback = emoji.glyph.clone();
     img(SharedString::from(path))
         .size(px(EMOTICON_SIZE))
         .flex_none()
-        .with_loading(move || font_glyph(&loading))
+        .with_loading(|| div().size(px(EMOTICON_SIZE)).flex_none().into_any_element())
         .with_fallback(move || font_glyph(&fallback))
         .into_any_element()
 }

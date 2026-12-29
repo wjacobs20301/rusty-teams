@@ -13,10 +13,54 @@ pub(super) fn padded_icon(png: &[u8]) -> image::ImageResult<Vec<u8>> {
     Ok(out.into_inner())
 }
 
+/// The Dock is process-wide. Account changes and unread events arrive separately.
+#[derive(Default)]
+pub(super) struct DockArt {
+    pub(super) accent: Option<Vec<u8>>,
+    pub(super) label: Option<String>,
+}
+
+impl DockArt {
+    pub(super) fn render(&self, original: &[u8], bundled: bool) -> Option<Vec<u8>> {
+        let base = self.accent.as_deref().unwrap_or(original);
+        if let Some(label) = &self.label
+            && let Some(png) = crate::notify::badge::icon_with_count(base, label)
+        {
+            return Some(png);
+        }
+        // Restore the signed bundle artwork only for an unbadged default icon.
+        (self.accent.is_some() || !bundled).then(|| base.to_vec())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use app_base::app_icon::AppIcon;
+
+    #[test]
+    fn dock_art_keeps_the_accent_and_count_across_independent_changes() {
+        let red = include_bytes!("../../../../../app/assets/icon/teams-rust-macos-1024.png");
+        let blue = padded_icon(&AppIcon::Accent(0x5b5fc7).png()).unwrap();
+        let mut art = DockArt::default();
+        assert!(art.render(red, true).is_none());
+        art.accent = Some(blue.clone());
+        assert_eq!(art.render(red, true).unwrap(), blue);
+        art.label = Some("1".into());
+        let badged = art.render(red, true).unwrap();
+        assert_eq!(
+            badged,
+            crate::notify::badge::icon_with_count(&blue, "1").unwrap()
+        );
+        art.accent = None;
+        assert_eq!(
+            art.render(red, true),
+            crate::notify::badge::icon_with_count(red, "1")
+        );
+        art.accent = Some(blue.clone());
+        art.label = None;
+        assert_eq!(art.render(red, true).unwrap(), blue);
+    }
 
     #[test]
     fn blue_matches_bundled_dock_footprint() {
