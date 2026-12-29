@@ -2922,7 +2922,7 @@ channel_dialog:
   threads_detail: "Écrivez en bas et ouvrez les réponses dans un volet latéral."
   layout_read_only: "Disposition verrouillée en lecture seule."
   layout_offline: "Reconnectez-vous à Teams pour modifier la disposition."
-  layout_partial: "Détails enregistrés. La disposition n’a pas été confirmée."
+  layout_partial: "Détails enregistrés. La disposition n’a pas été confirmée. Actualisez le canal avant de réessayer."
   layout_saving: "Enregistrement de la disposition du canal…"
   layout_loading: "Vérification de la disposition du canal dans Teams…"
   layout_unavailable: "Impossible de vérifier l’équipe, le type de canal ou les droits de modification. Vérifiez le canal dans Teams et réessayez."
