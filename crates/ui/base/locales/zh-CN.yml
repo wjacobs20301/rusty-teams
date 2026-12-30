@@ -3098,6 +3098,7 @@ share_bar:
   keep_visible: "保持控制栏可见"
   unpin: "取消固定控制栏"
 shared_tab:
+  access_loading: "正在加载访问权限信息…"
   folder_archive_download: "下载文件夹 (ZIP)"
   folder_archive_destination: "选择 ZIP 保存文件夹（%{count} 个文件，%{size}）"
   folder_archive_busy: "正在准备或下载另一个文件夹归档。"

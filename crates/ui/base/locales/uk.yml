@@ -3098,6 +3098,7 @@ share_bar:
   keep_visible: "Завжди показувати панель"
   unpin: "Відкріпити панель"
 shared_tab:
+  access_loading: "Завантаження відомостей про доступ…"
   folder_archive_download: "Завантажити папку (ZIP)"
   folder_archive_destination: "Виберіть папку для ZIP (%{count} файлів, %{size})"
   folder_archive_busy: "Архів папки вже готується або завантажується."

@@ -3098,6 +3098,7 @@ share_bar:
   keep_visible: "Giữ thanh luôn hiển thị"
   unpin: "Bỏ ghim thanh"
 shared_tab:
+  access_loading: "Đang tải thông tin truy cập…"
   folder_archive_download: "Tải xuống thư mục (ZIP)"
   folder_archive_destination: "Chọn thư mục cho ZIP (%{count} tệp, %{size})"
   folder_archive_busy: "Một tệp nén thư mục đang được chuẩn bị hoặc tải xuống."

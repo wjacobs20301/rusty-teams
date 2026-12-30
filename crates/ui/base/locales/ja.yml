@@ -2723,6 +2723,7 @@ share_bar:
   keep_visible: "バーを常に表示"
   unpin: "バーのピン留めを外す"
 shared_tab:
+  access_loading: "アクセス情報を読み込み中…"
   folder_archive_download: "フォルダーをダウンロード (ZIP)"
   folder_archive_destination: "ZIP の保存先を選択 (%{count} ファイル、%{size})"
   folder_archive_busy: "フォルダーのアーカイブを準備中またはダウンロード中です。"

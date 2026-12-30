@@ -3098,6 +3098,7 @@ share_bar:
   keep_visible: "Zostaw pasek widoczny"
   unpin: "Odepnij pasek"
 shared_tab:
+  access_loading: "Ładowanie informacji o dostępie…"
   folder_archive_download: "Pobierz folder (ZIP)"
   folder_archive_destination: "Wybierz folder dla ZIP (%{count} plików, %{size})"
   folder_archive_busy: "Archiwum folderu jest już przygotowywane lub pobierane."

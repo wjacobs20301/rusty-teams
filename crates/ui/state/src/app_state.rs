@@ -370,7 +370,7 @@ pub struct AppState {
     pub restorable_deletes: crate::restorable_deletes::RestorableDeletes,
     pub typing: TypingState,
     typing_timer_running: bool,
-    pub(crate) owned_private_channels: HashSet<String>,
+    pub(crate) private_access: HashMap<String, crate::team_admin::PrivateAccess>,
     pub(crate) saving_channel_layouts: HashSet<String>,
     pub(crate) sidebar_load: crate::sidebar_load::SidebarLoad,
     pub(crate) warm_chats: crate::warm_chats::WarmChats,
@@ -899,7 +899,7 @@ impl AppState {
             restorable_deletes: Default::default(),
             typing: TypingState::default(),
             typing_timer_running: false,
-            owned_private_channels: HashSet::new(),
+            private_access: HashMap::new(),
             saving_channel_layouts: HashSet::new(),
             sidebar_load: Default::default(),
             warm_chats: Default::default(),
@@ -3077,6 +3077,9 @@ impl AppState {
         self.pending_jump
             .take_if(|jump| jump.selection != selection);
         let conversation_id = selection.conversation_id().to_owned();
+        if matches!(&selection, Selection::Channel(_)) {
+            let _ = self.verify_private_channel(&conversation_id, cx);
+        }
         self.selection = Some(selection);
         self.keep_unread = None;
         self.forward_selection = None;

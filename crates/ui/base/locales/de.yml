@@ -3098,6 +3098,7 @@ share_bar:
   keep_visible: "Leiste sichtbar halten"
   unpin: "Leiste lösen"
 shared_tab:
+  access_loading: "Zugriffsinformationen werden geladen…"
   folder_archive_download: "Ordner herunterladen (ZIP)"
   folder_archive_destination: "Zielordner für ZIP auswählen (%{count} Dateien, %{size})"
   folder_archive_busy: "Ein anderer Ordner wird gerade heruntergeladen."

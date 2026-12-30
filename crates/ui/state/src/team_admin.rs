@@ -1,3 +1,7 @@
+use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
+
+use futures_util::{FutureExt as _, future::Shared};
 use gpui_kit::*;
 use store::TeamRights;
 use teams_core::{ChannelPrivacy, LeaveTeamOutcome, MAX_CHANNEL_NAME_LENGTH};
@@ -87,6 +91,30 @@ pub fn channel_admin(rights: TeamRights, kind: ChannelKind) -> ChannelAdmin {
     }
 }
 
+// Only a presentation hint. The engine still verifies ownership on every write.
+const PRIVATE_ACCESS_TTL: Duration = Duration::from_secs(60);
+pub type Ownership = Shared<Task<Option<(bool, Instant)>>>;
+
+pub(crate) struct PrivateAccess {
+    engine: Weak<crate::backend::Engine>,
+    lookup: Ownership,
+}
+
+impl PrivateAccess {
+    fn current(&self, engine: &Arc<crate::backend::Engine>) -> bool {
+        self.engine.ptr_eq(&Arc::downgrade(engine))
+    }
+
+    fn reusable(&self, engine: &Arc<crate::backend::Engine>) -> bool {
+        self.current(engine)
+            && match self.lookup.peek() {
+                None => true, // Share a lookup in progress.
+                Some(Some((_, checked))) => checked.elapsed() < PRIVATE_ACCESS_TTL,
+                Some(None) => false, // Retry network failures on the next open.
+            }
+    }
+}
+
 impl AppState {
     pub fn team_rights(&self, team_id: &str) -> TeamRights {
         self.sidebar
@@ -121,49 +149,71 @@ impl AppState {
             .flatten()
             .is_some_and(|thread_id| thread_id == channel_id);
         let kind = ChannelKind::of(general, channel.membership_type.as_deref());
-        if kind == ChannelKind::Private && self.owned_private_channels.contains(channel_id) {
+        if kind == ChannelKind::Private {
+            let owner = !self.mode.read_only
+                && (self.mode.demo
+                    || self.engine.as_ref().is_some_and(|engine| {
+                        self.private_access.get(channel_id).is_some_and(|access| {
+                            access.current(engine)
+                                && matches!(access.lookup.peek(), Some(Some((true, _))))
+                        })
+                    }));
             return ChannelAdmin {
-                can_edit: true,
-                can_delete: true,
+                can_edit: owner,
+                can_delete: owner,
             };
         }
         channel_admin(team.rights, kind)
     }
 
-    pub fn verify_private_channel(&mut self, id: String, cx: &mut Context<Self>) -> Task<bool> {
-        self.owned_private_channels.remove(&id);
-        if self.mode.read_only {
-            return Task::ready(false);
-        }
-        if self.mode.demo {
-            self.owned_private_channels.insert(id);
-            return Task::ready(true);
+    /// Selection, Details and the context menu share a single roster request.
+    /// A late result stays in its own task and cannot overwrite a replacement.
+    pub fn verify_private_channel(
+        &mut self,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<Ownership> {
+        if self.mode.read_only || self.mode.demo || !self.channel_is_private(id) {
+            self.private_access.remove(id);
+            return None;
         }
         let Some(engine) = self.engine.clone() else {
-            return Task::ready(false);
+            self.private_access.remove(id);
+            return None;
         };
-        let target = id.clone();
-        let engine_for_check = engine.clone();
+        if let Some(access) = self
+            .private_access
+            .get(id)
+            .filter(|access| access.reusable(&engine))
+        {
+            return access
+                .lookup
+                .peek()
+                .is_none()
+                .then(|| access.lookup.clone());
+        }
+        let weak = Arc::downgrade(&engine);
+        let target = id.to_owned();
         let check =
             crate::runtime::spawn(async move { engine.owns_private_channel(&target).await });
+        let lookup = cx
+            .spawn(async move |_, _| check.await.ok()?.ok().map(|owner| (owner, Instant::now())))
+            .shared();
+        self.private_access.insert(
+            id.to_owned(),
+            PrivateAccess {
+                engine: weak,
+                lookup: lookup.clone(),
+            },
+        );
+        let wait = lookup.clone();
+        // Keep the lookup alive even if the original menu closes.
         cx.spawn(async move |this, cx| {
-            if !matches!(check.await, Ok(Ok(true))) {
-                return false;
-            }
-            this.update(cx, |state, _| {
-                if !state
-                    .engine
-                    .as_ref()
-                    .is_some_and(|current| std::sync::Arc::ptr_eq(current, &engine_for_check))
-                    || !state.channel_is_private(&id)
-                {
-                    return false;
-                }
-                state.owned_private_channels.insert(id);
-                true
-            })
-            .unwrap_or(false)
+            lookup.await;
+            let _ = this.update(cx, |state, cx| state.changed(cx));
         })
+        .detach();
+        Some(wait)
     }
 
     pub fn channel_is_private(&self, channel_id: &str) -> bool {
@@ -472,6 +522,58 @@ mod tests {
         ChannelAdmin, ChannelKind, can_create_channel, channel_admin, channel_name_characters,
         channel_name_edges, channel_name_length, channel_name_problem,
     };
+
+    #[gpui_kit::test]
+    fn private_channel_menu_shares_pending_checks_and_reuses_only_recent_results(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use super::{Arc, Instant, PRIVATE_ACCESS_TTL, PrivateAccess};
+        use crate::app_state::{AppState, Mode, test_engine};
+        use futures_util::FutureExt as _;
+        use gpui_kit::{AppContext as _, Task};
+
+        cx.update(gpui_kit::init);
+        let store = Arc::new(store::Store::open_in_memory().unwrap());
+        crate::demo::seed(&store);
+        let engine = test_engine(store.clone());
+        let id = "demo-channel-3-3";
+        cx.update(|cx| {
+            let app = cx.new(|_| AppState::new(store.clone(), Mode::default()));
+            app.update(cx, |state, cx| {
+                state.sidebar = store.sidebar().unwrap();
+                state.engine = Some(engine.clone());
+                let make = |result| PrivateAccess {
+                    engine: Arc::downgrade(&engine),
+                    lookup: Task::ready(result).shared(),
+                };
+                let access = make(Some((true, Instant::now())));
+                state.private_access.insert(id.into(), access);
+                let first = state.verify_private_channel(id, cx).unwrap();
+                let second = state.verify_private_channel(id, cx).unwrap();
+                assert!(first.ptr_eq(&second));
+                assert!(!state.channel_admin(id).can_edit);
+                assert!(first.now_or_never().unwrap().unwrap().0);
+                assert!(state.verify_private_channel(id, cx).is_none());
+                assert!(state.channel_admin(id).can_edit);
+
+                for (answer, reusable) in [
+                    (Some((false, Instant::now())), true),
+                    (Some((true, Instant::now() - PRIVATE_ACCESS_TTL)), false),
+                    (None, false),
+                ] {
+                    let access = make(answer);
+                    assert!(access.lookup.clone().now_or_never().is_some());
+                    assert_eq!(access.reusable(&engine), reusable);
+                }
+                state.engine = Some(test_engine(store.clone()));
+                assert!(!state.channel_admin(id).can_edit);
+                assert!(!state.private_access[id].reusable(state.engine.as_ref().unwrap()));
+                state.mode.read_only = true;
+                assert!(state.verify_private_channel(id, cx).is_none());
+                assert!(!state.private_access.contains_key(id));
+            });
+        });
+    }
 
     #[test]
     fn channel_names_follow_the_teams_rules() {

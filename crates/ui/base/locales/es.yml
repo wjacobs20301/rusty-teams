@@ -1013,6 +1013,7 @@ regional:
     tw: Taiwán
     us: Estados Unidos
 shared_tab:
+  access_loading: "Cargando información de acceso…"
   folder_archive_download: "Descargar carpeta (ZIP)"
   folder_archive_destination: "Elegir carpeta para el ZIP (%{count} archivos, %{size})"
   folder_archive_busy: "Ya se está preparando o descargando un archivo de carpeta."

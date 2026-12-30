@@ -18,22 +18,30 @@ pub fn channel_menu(
     channel_id: &str,
     notifications: ChannelNotifications,
 ) -> PopupMenu {
-    if state.read(cx).channel_is_private(channel_id) {
+    let check = state.update(cx, |app, cx| app.verify_private_channel(channel_id, cx));
+    let checking = check.is_some();
+    if let Some(check) = check {
         let id = channel_id.to_owned();
-        let check = state.update(cx, |app, cx| app.verify_private_channel(id.clone(), cx));
         let app = state.clone();
         cx.spawn_in(window, async move |menu, cx| {
-            if check.await {
-                let _ = menu.update_in(cx, |menu, window, cx| {
-                    menu.rebuild(window, cx, |popup, window, cx| {
-                        channel_items(popup, window, cx, app, &id, notifications)
-                    });
+            check.await;
+            let _ = menu.update_in(cx, |menu, window, cx| {
+                menu.rebuild(window, cx, |popup, window, cx| {
+                    channel_items(popup, window, cx, app, &id, notifications, false)
                 });
-            }
+            });
         })
         .detach();
     }
-    channel_items(popup, window, cx, state, channel_id, notifications)
+    channel_items(
+        popup,
+        window,
+        cx,
+        state,
+        channel_id,
+        notifications,
+        checking,
+    )
 }
 
 fn channel_items(
@@ -43,6 +51,7 @@ fn channel_items(
     state: Entity<AppState>,
     channel_id: &str,
     notifications: ChannelNotifications,
+    checking: bool,
 ) -> PopupMenu {
     let menu_state = state.read(cx).channel_menu_state(channel_id);
     let mut popup = popup;
@@ -62,6 +71,9 @@ fn channel_items(
             }
             MenuEntry::Item(item) => item,
         };
+        if checking && item == ChannelMenuItem::ManageChannel {
+            popup = popup.item(PopupMenuItem::new(tr("shared_tab.access_loading")).disabled(true));
+        }
         let (action_state, action_id) = (state.clone(), channel_id.to_owned());
         popup = popup.item(
             PopupMenuItem::new(item.label())
